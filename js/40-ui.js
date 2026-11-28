@@ -551,7 +551,7 @@
         if(d && d.generated_at && d.dates && d.days && (!DB || !DB.generated_at || d.generated_at > DB.generated_at)){
           if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at); checkStale(d.generated_at);
+          var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
           if(!hadDB){
@@ -734,7 +734,7 @@
       DB = d;
       if(!DB.dates || !DB.days) throw new Error("bad data");
       dateIdx = 1;
-      $("headTs").textContent = updHM(d.generated_at);
+      $("headTs").textContent = headTsText(d.generated_at);
       checkStale(d.generated_at);
       if(typeof buildDates==="function") buildDates();
       render();
@@ -839,7 +839,7 @@
         .then(function(d){
           if(d && d.generated_at && d.dates && d.days){
             DB = d;
-            var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at);
+            var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at);
             checkStale(d.generated_at);
             if(typeof buildDates==="function") buildDates();
             if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：見 doPullRefresh */
@@ -863,7 +863,7 @@
           var sy = window.scrollY, keepEx = expanded;
           if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          $("headTs").textContent = updHM(d.generated_at);
+          $("headTs").textContent = headTsText(d.generated_at);
           checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
