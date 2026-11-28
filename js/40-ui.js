@@ -78,6 +78,49 @@
     this.parentElement.classList.remove("hasq");
     expanded = false; render(); q.blur();
   });
+  /* 星掣（2026-11-21）：撳一下淨顯示關注＋有備註航班，再撳返返全部 */
+  function updateStarBtn(){
+    var btn = $("starBtn"), badge = $("starBadge");
+    if(!btn) return;
+    var n = 0;
+    try{ if(typeof starOnlyCount === "function") n = starOnlyCount(); }catch(e){}
+    btn.classList.toggle("on", !!starOnly);
+    if(badge){
+      badge.textContent = n;
+      badge.hidden = !(n > 0);
+    }
+  }
+  var _starBtn = $("starBtn");
+  if(_starBtn) _starBtn.addEventListener("click", function(){
+    starOnly = !starOnly;
+    updateStarBtn();
+    var mainEl = document.querySelector("main");
+    var hdr = document.querySelector("header");
+    if(starOnly){
+      /* 開星掣：內容縮短，唔處理嗰陣捲動會即刻夾返頂、header 突然彈出。
+         鎖住 main 最少一屏高（等捲動位置有效），即刻捲去 header 下面（header 啱啱收起，唔彈出，唔用平滑捲頂）。
+         之後自己拉返去頂部嗰陣，header 照樣會出現。 */
+      if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
+      render();
+      window.scrollTo(0, hdr ? hdr.offsetHeight : 0);
+    }else{
+      /* 閂星掣：放返高度，捲返時間線附近 */
+      if(mainEl) mainEl.style.minHeight = "";
+      render();
+      if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+    }
+    if(typeof showToast === "function"){
+      /* T1M 專頁冇關注功能：星掣淨係認備註，toast 講返備註，唔講關注 */
+      var isT1M = (typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES);
+      if(starOnly){
+        var n = 0;
+        try{ if(typeof starOnlyCount === "function") n = starOnlyCount(); }catch(e){}
+        showToast(n > 0 ? (isT1M ? "只顯示有備註（" + n + " 班）" : "只顯示關注＋有備註（" + n + " 班）") : (isT1M ? "暫時冇有備註嘅航班" : "暫時冇關注或有備註嘅航班"));
+      }else{
+        showToast("已顯示全部航班");
+      }
+    }
+  });
   /* 客/貨兩段式切換（nld.html 冇呢粒掣，佢強制貨運模式） */
   (function(){
     var seg = $("modeSeg");
@@ -137,21 +180,31 @@
         ptrEl.style.opacity = 1;
         setTimeout(function(){
           ptrHide();
-          if(typeof jumpToTimeline === "function") jumpToTimeline();
+          if(typeof jumpToTimeline === "function") jumpToTimeline(true);
         }, 800);
-      }else if(typeof jumpToTimeline === "function") jumpToTimeline();
+      }else if(typeof jumpToTimeline === "function") jumpToTimeline(true);
     });
   });
 
   /* 撳列展開（有備註先有反應） */
   var pressTimer = null, pressItem = null, suppressUntil = 0;
-  /* 點開備註延遲（做法 1 修復雙擊，2026-11-17）：等 400ms 確認唔係雙擊先開編輯器；雙擊／跳轉／長按嗰陣取消 */
+  /* 點開備註延遲（做法 1 修復雙擊，2026-11-17）：等 300ms 確認唔係雙擊先開編輯器；雙擊／跳轉／長按嗰陣取消（2026-11-20 由 400ms 縮到 300ms） */
   var noteOpenTimer = null, noteOpenKey = null;
   function cancelNoteOpen(){ if(noteOpenTimer){ clearTimeout(noteOpenTimer); noteOpenTimer = null; } noteOpenKey = null; }
   function rowFromEvent(e){
     var t = e.target;
     return (t && t.closest) ? t.closest("tr.rw") : null;
   }
+  /* M22／L12：in-flight 鎖（純邏輯，可單元測試） */
+  function makeBusyGuard(){
+    var busy = false;
+    return {
+      isBusy: function(){ return busy; },
+      acquire: function(){ if(busy) return false; busy = true; return true; },
+      release: function(){ busy = false; }
+    };
+  }
+  var followBusy = makeBusyGuard();
   var _rows = $("rows");
   if(_rows) _rows.addEventListener("click", function(e){
     if(Date.now() < suppressUntil) return;
@@ -167,9 +220,24 @@
         if(itemKey(lastItems[j]) === detailKey){ it2 = lastItems[j]; break; }
       }
       if(act === "note-save"){ commitNote(actEl); }
+      else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; noteEditingKey = ek; noteFocus = false; render(); }
       else if(act === "note-cancel" && it2){ deleteNote(it2.typ, it2.f); }
       else if(act === "copy-flight" && it2){ copyFlight(it2.typ, it2.f); }
-      else if(act === "flight-follow" && it2){ var fid = opId(it2.f).toUpperCase(); var fwKey = (typeof flightWatches !== "undefined" && flightWatches[fid] && fid) || (typeof flightWatches !== "undefined" && flightWatches[fid + "|" + it2.typ] && fid + "|" + it2.typ); if(fwKey) disarmFlightWatch(fwKey); else armFlightWatch(fid); render(); }
+      else if(act === "flight-follow" && it2){
+        var fid = opId(it2.f).toUpperCase();
+        var fwKey = (typeof flightWatches !== "undefined" && flightWatches[fid] && fid) || (typeof flightWatches !== "undefined" && flightWatches[fid + "|" + it2.typ] && fid + "|" + it2.typ);
+        if(fwKey){ disarmFlightWatch(fwKey); render(); }
+        else if(followBusy.isBusy()){
+          /* M22：arm 緊嗰陣再撳唔做嘢，唔好重複 arm */
+        } else {
+          /* M22：armFlightWatch 係異步（先拉新數據）；arm 成功嗰陣佢內部 render 一次，外層唔再 render（免閃爍） */
+          followBusy.acquire();
+          try{ actEl.disabled = true; }catch(e){}
+          var ap = armFlightWatch(fid);
+          if(ap && typeof ap.then === "function") ap.then(function(){ followBusy.release(); }, function(){ followBusy.release(); });
+          else { followBusy.release(); render(); }
+        }
+      }
       else if(act === "hide-flight" && it2){ hideFlight(it2.typ, it2.f); render(); }
       return;
     }
@@ -187,7 +255,7 @@
     if(window.getSelection && window.getSelection().toString()) return;
     var k = itemKey(it);
     cancelNoteOpen();  /* 新一下 tap，之前排緊嘅開編輯器取消 */
-    /* 撳冇備注嘅航班：等 400ms 確認唔係雙擊先開備註編輯器（做法 1，2026-11-17；唔自動彈鍵盤，點輸入框先彈） */
+    /* 撳冇備注嘅航班：等 300ms 確認唔係雙擊先開備註編輯器（做法 1，2026-11-17；唔自動彈鍵盤，點輸入框先彈；2026-11-20 由 400ms 縮到 300ms，單擊反應快啲，雙擊窗口同步縮到 300ms） */
     if(!hasNote(it.typ, it.f)){
       noteOpenKey = k;
       noteOpenTimer = setTimeout(function(){
@@ -197,7 +265,7 @@
         if(!WATCH[kk]) WATCH[kk] = {};
         detailKey = kk; noteEditingKey = kk; noteFocus = false;
         render();
-      }, 400);
+      }, 300);
       return;
     }
     detailKey = (detailKey === k) ? null : k;
@@ -454,7 +522,7 @@
         }
         setTimeout(function(){
           ptrHide();
-          jumpToTimeline();
+          jumpToTimeline(true);
         }, 800);
       });
     }else{
@@ -481,8 +549,9 @@
       .then(function(d){
         /* M12：淨係新過現有 DB 嗰陣先覆蓋，舊回應唔好倒退數據；DB 係 null 嗰陣任何有效數據都接受 */
         if(d && d.generated_at && d.dates && d.days && (!DB || !DB.generated_at || d.generated_at > DB.generated_at)){
+          if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          var hts = $("headTs"); if(hts) hts.textContent = d.generated_at || "—"; checkStale(d.generated_at);
+          var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at); checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
           if(!hadDB){
@@ -523,7 +592,7 @@
     while(tapTimes.length && now - tapTimes[0] > 800) tapTimes.shift();
     var tc = e.changedTouches && e.changedTouches[0];
     var x = tc ? tc.clientX : -9999, y = tc ? tc.clientY : -9999;
-    var isDbl = (tapTimes.length === 2) && (now - lastTapT < 400) &&
+    var isDbl = (tapTimes.length === 2) && (now - lastTapT < 300) &&
                 ((x-lastTapX)*(x-lastTapX) + (y-lastTapY)*(y-lastTapY) < 1600);
     lastTapT = now; lastTapX = x; lastTapY = y;
     if(isDbl){
@@ -549,11 +618,17 @@
     jumpToTimeline();
   });
 
-  /* 雙擊跳返時間線：未展開就返頂；展開緊就唔收起，淨係將 nowline 捲返時間線位置附近 */
-  function jumpToTimeline(){
+  /* 雙擊跳返時間線：未展開就返頂；展開緊就唔收起，淨係將 nowline 捲返時間線位置附近；
+     2026-11-20：雙擊同時更新數據（skipRefresh=1 嗰陣唔做，留返畀啱啱撳完更新掣／下拉嗰啲，唔好重複拉兩次） */
+  function jumpToTimeline(skipRefresh){
     cancelNoteOpen();  /* 跳轉嗰陣取消排緊嘅開編輯器 */
     if($("aboutOverlay").classList.contains("open")) return;
     if(document.activeElement === q || noteEditingKey) return;
+    if(!skipRefresh && typeof doPullRefresh === "function"){
+      doPullRefresh(function(status){
+        if(typeof showToast === "function") showToast(status === "updated" ? "已更新 ✓" : (status === "failed" ? "更新失敗" : "已是最新"));
+      });
+    }
     if(query){ window.scrollTo({top:0, behavior:"smooth"}); return; }
     if(dateIdx !== 1){
       dateIdx = 1;
@@ -631,7 +706,14 @@
   var bkBtn = $("backBtn");
   if(bkBtn) bkBtn.addEventListener("click", function(){ location.href = "./hkiaflight.html"; });
 
-  window.addEventListener("resize", function(){ setBarH(); });
+  window.addEventListener("resize", function(){
+    setBarH();
+    /* 星掣開緊嗰陣，轉向／改窗口大細會令 innerHeight 變，main 嘅 minHeight 要跟住更新，唔係頁面可能矮過視窗、捲動夾返頂、header 彈出 */
+    if(typeof starOnly !== "undefined" && starOnly){
+      var m = document.querySelector("main");
+      if(m) m.style.minHeight = window.innerHeight + "px";
+    }
+  });
   /* 瀏覽器唔好自動還原舊 scroll 位，定位由我哋控制 */
   try{ history.scrollRestoration = "manual"; }catch(e){}
   setBarH();
@@ -652,7 +734,7 @@
       DB = d;
       if(!DB.dates || !DB.days) throw new Error("bad data");
       dateIdx = 1;
-      $("headTs").textContent = d.generated_at || "—";
+      $("headTs").textContent = updHM(d.generated_at);
       checkStale(d.generated_at);
       if(typeof buildDates==="function") buildDates();
       render();
@@ -684,6 +766,65 @@
   }
   bootLoad();
 
+  /* .ts 行而家時間（大鐘）：每秒跳一次；數據更新時間由 headTs（updHM）顯示，唔係呢度 */
+  /* M24：用 HKT（同 10-core.js nowHHMM() 一樣：getTimezoneOffset()+480），唔用裝置本地時區 */
+  function hktNowParts(d){
+    var hkt = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
+    return { h: hkt.getHours(), m: hkt.getMinutes(), s: hkt.getSeconds(), wd: hkt.getDay() };
+  }
+  /* LED 七段管時鐘（2026-11-28）：#tsNow 係 6 個七段管數字＋2 個冒號，青綠（跟網站 accent2）。 */
+  var LED_MAP = {"0":"abcdef","1":"bc","2":"abged","3":"abgcd","4":"fgbc","5":"afgcd","6":"afgedc","7":"abc","8":"abcdefg","9":"abcdfg"};
+  var ledDigits = [], ledColons = [];
+  function buildLedClock(){
+    var tn = $("tsNow");
+    if(!tn) return;
+    tn.innerHTML = "";
+    ledDigits = []; ledColons = [];
+    var layout = ["d","d",":","d","d",":","d","d"];
+    for (var i = 0; i < layout.length; i++) {
+      if (layout[i] === ":") {
+        var c = document.createElement("span");
+        c.className = "lcolon";
+        c.innerHTML = "<i></i><i></i>";
+        tn.appendChild(c);
+        ledColons.push(c);
+      } else {
+        var d = document.createElement("span");
+        d.className = "seg";
+        d.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="e"></i><i class="f"></i><i class="g"></i>';
+        tn.appendChild(d);
+        ledDigits.push(d);
+      }
+    }
+  }
+  function ledSet(el, val){
+    var on = LED_MAP[val] || "";
+    var segs = ["a","b","c","d","e","f","g"];
+    for (var k = 0; k < segs.length; k++) {
+      el.querySelector("." + segs[k]).classList.toggle("on", on.indexOf(segs[k]) >= 0);
+    }
+  }
+  function tickTsNow(){
+    var tn = $("tsNow");
+    if(!tn) return;
+    var p = hktNowParts(new Date());
+    var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+    var str = pad(p.h) + pad(p.m) + pad(p.s);
+    for (var i = 0; i < 6 && i < ledDigits.length; i++) {
+      ledSet(ledDigits[i], str[i]);
+    }
+    for (var j = 0; j < ledColons.length; j++) {
+      ledColons[j].classList.toggle("blink", p.s % 2 === 0);
+    }
+    /* 星期幾單字（2026-11-28）：跟 HKT 日期，每秒更新一次（跨午夜自動轉）。 */
+    var wdEl = $("tsWday");
+    if (wdEl) wdEl.textContent = ["日","一","二","三","四","五","六"][p.wd];
+  }
+  buildLedClock();
+  tickTsNow();
+  /* L14：隱藏 tab 唔跑 1 秒 interval */
+  setInterval(function(){ if(!document.hidden) tickTsNow(); }, 1000);
+
   /* 靜默更新 */
   var lastActive = Date.now();
   ["touchstart","touchmove","mousedown","keydown","wheel","scroll"].forEach(function(ev){
@@ -698,7 +839,7 @@
         .then(function(d){
           if(d && d.generated_at && d.dates && d.days){
             DB = d;
-            var hts = $("headTs"); if(hts) hts.textContent = d.generated_at || "—";
+            var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at);
             checkStale(d.generated_at);
             if(typeof buildDates==="function") buildDates();
             if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：見 doPullRefresh */
@@ -720,8 +861,9 @@
         /* M12：淨係新過現有 DB 嗰陣先覆蓋，舊回應唔好倒退數據 */
         if(d && d.generated_at && d.dates && d.days && (!DB.generated_at || d.generated_at > DB.generated_at)){
           var sy = window.scrollY, keepEx = expanded;
+          if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          $("headTs").textContent = d.generated_at;
+          $("headTs").textContent = updHM(d.generated_at);
           checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
@@ -786,9 +928,9 @@
         thLastTap = now;
       }
     }, {passive:false});
-    /* 長按標題隱藏方向（淨主頁 hkiaflight.html）：長按到港=淨到港，長按離港=淨離港，再長按返正常；
+    /* 長按標題隱藏方向（主頁 hkiaflight.html＋T1M t1m.html）：長按到港=淨到港，長按離港=淨離港，再長按返正常；
        門檻 600ms（雙擊窗口 500ms，撳住超過 500ms 一定唔會誤判雙擊）；長按成功設旗標斷之後嗰下 touchend 嘅雙擊鏈 */
-    if(/hkiaflight\.html$/.test(location.pathname)){
+    if(/(^\/$|^\/hkiaflight$|index\.html$|hkiaflight\.html$|t1m\.html$)/.test(location.pathname)){
       var ths = thead.querySelectorAll("th");
       function toggleDirMode(side){
         dirMode = (dirMode === side) ? "both" : side;
