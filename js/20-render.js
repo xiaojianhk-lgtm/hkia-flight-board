@@ -37,11 +37,15 @@
       }
       var it = list[i], f = it.f, typ = it.typ;
       var hn = hasNote(typ, f);
+      /* 關注星：有備註就淨出備註圖示（備註會自動關注，唔重複出）；冇備註但有航班關注先出 ★ */
+      var fwId = ""; try{ fwId = opId(f).toUpperCase(); }catch(e){}
+      var isFw = false;
+      try{ if(typeof flightWatches !== "undefined" && (flightWatches[fwId] || flightWatches[fwId + "|" + typ])) isFw = true; }catch(e){}
       var cls = "rw"+(typ==="arrival"?" arr":" dep")+(hn?" noted":"")+(f.cancelled?" cancelled":"");
       var key = itemKey(it);
       var ilv = inspLevel(typ, f);
       var adir = "<span class='adir'>"+(typ==="arrival"?"↓":"↑")+"</span>";
-      var fidCell = "<td class='fid'>"+(typ==="arrival"?adir:"")+"<span class='fidtxt'>"+esc(opId(f))+"</span>"+dateTag(f)+badge(f)+(hn?" <span class='nst'>★</span>":"")+(ilv>=1?" <span class='tmark inspk'>✓</span>":"")+"</td>";
+      var fidCell = "<td class='fid'>"+(typ==="arrival"?adir:"")+"<span class='fidtxt'>"+esc(opId(f))+"</span>"+dateTag(f)+badge(f)+(hn?" <span class='nst'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6'/><path d='M16 13H8'/><path d='M16 17H8'/></svg></span>":"")+(!hn && isFw?" <span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>":"")+(ilv>=1?" <span class='tmark inspk'>✓</span>":"")+"</td>";
       var tMark2 = ilv>=2 ? "<span class='tmark inspk ab'>✓</span>" : "";
       /* v225：有本地機尾號先畫兩行細字，冇／出錯一律畫返航點（50-reg.js 載入失敗都唔會死頁） */
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
@@ -92,9 +96,6 @@
     var ni = $("noteInput") || $("standInput");
     if(noteFocus){ noteFocus = false; try{ if(ni) ni.focus(); }catch(e){} }
 
-    var g = getLists();
-    var ac = $("adCount");
-    if(ac) ac.textContent = "到港 " + g.arr.length + " / 離港 " + g.dep.length;
     var total = items.length;
     if(total > showN){
       $("expandBar").style.display = "";
@@ -117,6 +118,16 @@
         });
       })(hb[hi]);
     }
+    /* 星掣（2026-11-21）：每次 render 更新星掣狀態＋數字章 */
+    try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+    /* 搜尋框班數（2026-11-23）：獨立元素顯示而家呢日到港／離港班數（跟返現行篩選＋搜尋字串；唔係 placeholder，所以打字嗰陣都唔會隱藏） */
+    try{
+      if(DB && DB.dates && DB.days){
+        var _g = getLists();
+        var _qc = $("qcounts");
+        if(_qc) _qc.textContent = "（到港" + _g.arr.length + "班/離港" + _g.dep.length + "班）";
+      }
+    }catch(e){}
   }
 
   /* 保存備註／手動泊位。srcEl（可選）：觸發保存嗰個元素（保存掣／輸入框／航班行）。
@@ -141,11 +152,16 @@
     if(!si) si = $("standInput");
     if(k){
       WATCH[k] = WATCH[k] || {};
+      var hadNote = !!(WATCH[k] && WATCH[k].note);
       if(ni){ var v = ni.value.trim(); if(v) WATCH[k].note = v; else delete WATCH[k].note; }
       if(si){ var s = si.value.trim().toUpperCase(); if(s) WATCH[k].stand = s; else delete WATCH[k].stand; }
+      var hasNoteNow = !!(WATCH[k] && WATCH[k].note);
       if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp) delete WATCH[k];
       saveWatch();
       if(!(WATCH[k] && WATCH[k].note)) detailKey = null;
+      /* 備註 ↔ 關注聯動：新加備註自動關注；刪備註嗰陣若果關注係自動加嘅就一齊取消 */
+      if(hasNoteNow && !hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, true);
+      else if(!hasNoteNow && hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, false);
     }
     render();
   }
@@ -153,9 +169,12 @@
     var k = noteEditingKey;
     noteEditingKey = null;
     if(k && WATCH[k]){
+      var hadNote = !!(WATCH[k] && WATCH[k].note);
       if(f && f.cargo) delete WATCH[k].stand; else delete WATCH[k].note;
       if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp) delete WATCH[k];
       saveWatch();
+      /* 備註 ↔ 關注聯動：刪備註嗰陣，若果關注係備註自動加嘅就一齊取消（貨機手動泊位唔係備註，唔觸發） */
+      if(hadNote && !(f && f.cargo) && typeof syncNoteWatch === "function") syncNoteWatch(k, false);
     }
     detailKey = null;
     render();
