@@ -157,10 +157,10 @@ try{
   }
   #fabSearch:active{ transform:scale(.92); }
   [data-theme="dark"] #fabSearch{ border-color:rgba(255,255,255,.16); background:rgba(16,36,56,.45); box-shadow:0 4px 12px rgba(0,0,0,.3); }
-  #stickyTs{padding:6px 0 10px; font-size:11px; display:flex; align-items:center; gap:8px;}
+  #stickyTs{padding:2px 0 4px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .ts{font-size:12px; color:var(--muted); margin-top:2px;}
   .ts b{color:var(--accent); font-weight:600;}
-  .tsbtns{margin-left:auto; display:flex; gap:14px; align-items:center; flex:0 0 auto;}
+  .tsbtns{display:flex; gap:14px; align-items:center; flex:0 0 auto;}
   .tsbtn{
     width:38px; height:38px; border-radius:50%; flex:0 0 auto;
     border:1px solid var(--line); background:var(--card); color:var(--text);
@@ -168,6 +168,29 @@ try{
   }
   .tsbtn:active{transform:scale(.92);}
   .tsbtn svg{width:19px; height:19px;}
+  /* .ts 行重新設計：左邊兩組疊埋（時間組＋天氣班數組），右邊三個掣唔郁 */
+  .ts-single{display:flex; align-items:center; gap:8px; line-height:1.2;}
+  /* LED 七段管時鐘（2026-11-28）：左上角時間，青綠（跟網站 accent2／國泰綠：淺色 #006b6e／深夜 #54c1b3） */
+  .ts-led{display:flex; align-items:center; gap:2px; flex:0 0 auto;}
+  .seg{width:14px; height:24px; position:relative; flex:0 0 auto;}
+  .seg i{position:absolute; border-radius:2px; background:var(--accent2); opacity:.08;}
+  .seg i.on{opacity:1; box-shadow:0 0 5px var(--accent2);}
+  .seg .a{top:0; left:2px; right:2px; height:3px;}
+  .seg .g{top:50%; left:2px; right:2px; height:3px; transform:translateY(-50%);}
+  .seg .d{bottom:0; left:2px; right:2px; height:3px;}
+  .seg .f{top:2px; left:0; width:3px; height:8px;}
+  .seg .b{top:2px; right:0; width:3px; height:8px;}
+  .seg .e{bottom:2px; left:0; width:3px; height:8px;}
+  .seg .c{bottom:2px; right:0; width:3px; height:8px;}
+  .lcolon{width:7px; flex:0 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;}
+  .lcolon i{width:3px; height:3px; border-radius:50%; background:var(--accent2); box-shadow:0 0 4px var(--accent2); display:block;}
+  .lcolon.blink i{opacity:.25; box-shadow:none;}
+  .ts-upd{display:flex; flex-direction:column; align-items:center; line-height:1.25; font-size:11px; color:var(--muted); white-space:nowrap;}
+  .ts-upd b{color:var(--accent); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums;}
+  /* 星期跟更新時間（2026-11-28 選 C）：第二行「14:52 • 六」，星期歸入更新時間戳 */
+  .ts-upd-time{display:flex; align-items:baseline; gap:4px;}
+  .ts-upd-time #tsWday{color:var(--accent); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums;}
+  .ts-upd-time .ts-sep{color:var(--accent); font-weight:700; font-size:14px;}
   .dates{display:flex; gap:8px; padding:0 2px; margin-bottom:2px;}
   .dates button{
     flex:1; background:transparent; border:1.5px solid var(--line); color:var(--muted); height:36px; box-sizing:border-box;
@@ -188,27 +211,7 @@ try{
   .modeseg button.on{color:var(--accent2); font-weight:700; border-color:var(--accent2); position:relative; z-index:1;}
   
   .searchrow{padding:8px 2px 6px;}
-  #watchpills{display:flex; flex-wrap:wrap; gap:6px; align-items:center;}
-  #watchpills[hidden]{display:none;}
-  #pilltogglebtn{
-    width:28px; height:28px; border-radius:50%; padding:0; flex-shrink:0;
-    border:1.5px solid var(--accent); background:var(--card);
-    color:var(--accent); font-size:11px; font-weight:700; cursor:pointer;
-    display:inline-flex; align-items:center; justify-content:center;
-    margin-left:auto; margin-top:6px;
-  }
-  .watchpill.rowhide{display:none;}
-  .watchpill{
-    display:inline-flex; align-items:center; gap:6px;
-    margin-top:6px; padding:4px 6px 4px 10px; border-radius:14px;
-    background:var(--card); border:1px solid var(--accent);
-    color:var(--text); font-size:12px;
-  }
-  .watchpill[hidden]{display:none;}
-  .watchpill button{
-    background:none; border:none; color:var(--muted);
-    font-size:14px; cursor:pointer; padding:0 4px; line-height:1;
-  }
+  /* 2026-11-21：用戶話「已關注 xxx」嗰段代碼可以刪除——showWatchPill／updatePillToggle／#watchpills／.watchpill／#pilltogglebtn 已全數刪除（關注本身照運作） */
   /* 泊位到位提醒 */
   #watchalert{
     position:fixed; left:50%; top:16%; transform:translateX(-50%);
@@ -228,9 +231,10 @@ try{
   .swrap{position:relative;}
   .swrap input{
     width:100%; background:var(--input-bg); border:1px solid var(--line); border-radius:8px;
-    color:var(--text); font-size:16px; padding:9px 40px 9px 12px; outline:none;
+    color:var(--text); font-size:16px; padding:9px 160px 9px 12px; outline:none;
   }
-  .swrap input::placeholder{color:var(--placeholder);}
+
+  .swrap input::placeholder{color:var(--placeholder); font-size:15px;}
   .swrap input::-webkit-search-cancel-button{-webkit-appearance:none; appearance:none;}
   .qclear{
     display:none; position:absolute; right:4px; top:50%; transform:translateY(-50%);
@@ -238,13 +242,47 @@ try{
     font-size:15px; line-height:1; padding:0; cursor:pointer;
   }
   .swrap.hasq .qclear{display:block;}
+  /* 搜尋框班數（2026-11-23）：獨立元素，細字 11px，打字嗰陣都唔隱藏；有字嗰陣讓位俾清除掣 */
+  #qcounts{position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--muted); white-space:nowrap; pointer-events:none;}
+  .swrap.hasq #qcounts{right:42px;}
+  /* 星掣（2026-11-21）：搜尋列右邊，撳一下淨顯示關注＋有備註航班；2026-11-21 晚：高度跟返搜尋欄（stretch） */
+  .searchrow-top{display:flex; gap:8px; align-items:stretch;}
+  .searchrow-top .swrap{flex:1; min-width:0;}
+  .starbtn{
+    position:relative; flex-shrink:0; width:44px; height:auto; border-radius:10px;
+    border:1.5px solid var(--line); background:transparent; cursor:pointer; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    -webkit-tap-highlight-color:transparent;
+  } /* 2026-11-21 晚：底色跟搜尋欄一樣透明（之前係 var(--card) 實色） */
+  .starbtn svg{color:var(--muted);}
+  .starbtn.on{border-color:#b8860b; background:rgba(184,134,11,.12);}
+  .starbtn.on svg{color:#b8860b; fill:#b8860b;}
+  .starbadge{
+    position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:10px;
+    background:#b8860b; color:#fff; font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box;
+  }
+  .starbadge[hidden]{display:none;}
   /* 手機版計數列逼埋一行：字稍細、間距收窄 */
   @media (max-width:719px){
     .countrow{gap:6px;}
     .tglgroup{gap:6px;}
   }
+  /* M23：≤360px 窄屏 .ts 單行唔爆（320px 都要得）：時間縮細、掣縮細、更新時間准 ellipsis */
+  @media (max-width:360px){
+    #stickyTs{gap:4px;}
+    .ts-single{flex:1 1 auto; min-width:0; gap:4px;}
+    .ts-upd{font-size:10px; min-width:0;}
+    .ts-upd b{font-size:13px;}
+    .ts-upd-time #tsWday{font-size:13px;}
+    .ts-upd-time .ts-sep{font-size:13px;}
+    .tsbtns{gap:8px;}
+    .tsbtn{width:32px; height:32px;}
+    .tsbtn svg{width:16px; height:16px;}
+  }
   /* ---------- 表格 ---------- */
-  main{padding:8px 8px 32px; max-width:1100px; margin:0 auto;}
+  /* 2026-11-21：上 padding 由 8px 改 0——嗰 8px 令 thead 喺星掣頁（內容短、捲動只到 header 高度）嗰陣貼唔實 stickybar，留低一條空隙；返主頁嗰陣 thead 貼實，空隙消失，畫面跳動。改 0 之後兩邊都貼實。 */
+  main{padding:0 8px 32px; max-width:1100px; margin:0 auto;}
   /* 基準：iPhone 17 Pro 402px 闊時 13px；其他機按比例自動縮放 */
   table{width:100%; border-collapse:collapse; font-size:clamp(11.5px, 3.233vw, 14.5px); font-variant-numeric:tabular-nums; table-layout:fixed;}
   thead th{
@@ -265,7 +303,7 @@ try{
   tbody tr:nth-child(even) td{background:rgba(128,128,128,.07);}
   tbody tr.rw:active td{background:rgba(128,128,128,.14);}
   @media (hover:hover){ tbody tr.rw:hover td{background:rgba(128,128,128,.12);} }
-  td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，★✓ 唔夠位可以借用 */
+  td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，✓ 唔夠位可以借用 */
   .tmark.inspk{color:var(--red); opacity:1; font-size:14px;}
   .twrap{position:relative; display:inline-block;}
   .twrap .tmark.inspk.ab{position:absolute; left:100%; top:50%; transform:translateY(-50%); margin-left:2px;}
@@ -318,13 +356,12 @@ try{
   [data-theme="dark"] .tmark.inspk{color:var(--red);}
   [data-theme="dark"] .tmark.tchg{color:var(--red);}
   [data-theme="dark"] .tsta .tmark{color:var(--dim);}
-  tr.rw.noted td{background:rgba(201,162,39,.10);}
-  tr.rw.noted td:first-child{box-shadow:inset 3px 0 0 rgba(201,162,39,.6);}
-  tr.rw.noted td:last-child{box-shadow:inset -3px 0 0 rgba(201,162,39,.6);}
-  [data-theme="light"] tr.rw.noted td{background:rgba(201,162,39,.22);}
-  [data-theme="light"] tr.rw.noted td:first-child{box-shadow:inset 3px 0 0 rgba(176,141,34,.95);}
-  [data-theme="light"] tr.rw.noted td:last-child{box-shadow:inset -3px 0 0 rgba(176,141,34,.95);}
-  .nst{font-size:14px; margin-left:2px; color:#b08d22;}
+  /* 備註高亮 C 方案（2026-11-22，暖金）：底色減淡＋暖金、唔要兩頭金條（太硬）、★ 換成備註圖示 */
+  tr.rw.noted td{background:rgba(180,140,40,.10);}
+  [data-theme="light"] tr.rw.noted td{background:rgba(180,140,40,.10);}
+  .nst{display:inline-block; margin-left:3px; color:#b08d22; vertical-align:-2px;}
+  .nst svg{display:block; width:13px; height:13px;}
+  .nst.fst{color:#b8860b;}
   .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%;}
   .nbtn{background:var(--input-bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:3px 8px; font-size:12px; font-family:inherit; cursor:pointer; margin-left:4px;}
   .notewrap{display:flex; align-items:center; flex-wrap:wrap; gap:4px;}
@@ -352,7 +389,7 @@ try{
   }
   #ptr.refreshing .ptrspin{ animation:ptrspin .7s linear infinite; }
   @keyframes ptrspin{ to{ transform:rotate(360deg); } }
-  #ptr .ptrlabel{ font-size:11px; color:var(--muted); white-space:nowrap; }
+  #ptr .ptrlabel{ font-size:15px; font-weight:700; color:var(--text); white-space:nowrap; } /* 2026-11-20：由 11px 放大，更新提示太細睇唔到 */
   /* 關於 */
   #aboutOverlay{
     position:fixed; inset:0; z-index:60; background:var(--overlay-bg);
@@ -618,7 +655,7 @@ try{(function(){
 <div class="stickybar"><div class="stickyinner">
   <div id="staleWarn" hidden style="background:#fff3e0; color:#e65100; font-size:12px; padding:6px 12px; border-radius:6px; margin-bottom:6px; text-align:center;">⚠️ 數據已超過 <b id="staleAge">—</b> 未更新，自動更新可能已停止</div>
   <div id="hkoWarn" hidden style="background:rgba(211,47,47,.10); color:var(--red); font-size:12px; padding:6px 12px; border-radius:6px; margin-bottom:6px; text-align:center; font-weight:600;"></div>
-  <div class="ts" id="stickyTs"><span>資料更新時間：<b id="headTs">—</b>　<span id="hkoTemp" style="color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:middle;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:11px;height:11px;"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="hkoTempTx">赤鱲角 —°C</span></span>　<span id="adCount" style="color:var(--muted);white-space:nowrap;vertical-align:middle;">到港 — / 離港 —</span></span><span class="tsbtns">
+  <div class="ts" id="stickyTs"><div class="ts-single"><span class="ts-led" id="tsNow"></span><span class="ts-upd">數據更新時間<span class="ts-upd-time"><b id="headTs">—</b><span class="ts-sep">•</span><span id="tsWday">—</span></span></span></div><span class="tsbtns">
       <button id="largeBtn" class="tsbtn" title="大字模式" aria-label="切換大字模式" style="font-weight:700; font-size:15px;">大</button>
       <button id="themeBtn" class="tsbtn" title="日／夜模式" aria-label="切換日夜模式">
         <svg id="icoSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
@@ -631,11 +668,17 @@ try{(function(){
   </div>
   <div class="dates" id="datePills"></div>
   <div class="searchrow">
-    <div class="swrap">
-      <input id="q" type="search" placeholder="搜尋 Flight ID／來往地／泊位／備註…" autocomplete="off">
-      <button id="qclear" class="qclear" aria-label="清除">✕</button>
+    <div class="searchrow-top">
+      <div class="swrap">
+        <input id="q" type="search" placeholder="搜尋航班／泊位／備註" autocomplete="off">
+        <span id="qcounts" aria-hidden="true"></span>
+        <button id="qclear" class="qclear" aria-label="清除">✕</button>
+      </div>
+      <button id="starBtn" class="starbtn" aria-label="只顯示有備註的航班">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z"/></svg>
+        <span id="starBadge" class="starbadge" hidden>0</span>
+      </button>
     </div>
-    <div id="watchpills" hidden></div>
   </div>
 </div></div>
 
