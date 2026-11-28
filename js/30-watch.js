@@ -230,7 +230,7 @@
         if(d && d.generated_at && d.dates && d.days && (!DB || !DB.generated_at || d.generated_at > DB.generated_at)){
           if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
+          var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates(); render();
         }
         return doArm();
@@ -635,7 +635,7 @@
         if(d && d.generated_at && d.dates && d.days && (!DB || !DB.generated_at || d.generated_at > DB.generated_at)){
           if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
-          var hts = $("headTs"); if(hts) hts.textContent = updHM(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
+          var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates(); /* M22：呢度唔再 render，render 由下面 armFlightWatchFromDB 成功嗰陣做一次 */
         }
         return armFlightWatchFromDB(fid, silent);
