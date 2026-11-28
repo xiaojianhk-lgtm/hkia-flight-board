@@ -177,6 +177,11 @@ function fetchDataJson(){
     var m = /(\d{1,2}:\d{2})/.exec(s);
     return m ? m[1] : s;
   }
+  /* headTs 顯示：T1M 新 header 細格淨放得低 HH:MM；主頁沿用完整時間串（唔好郁主頁） */
+  function headTsText(s){
+    if(T1M_AIRLINES) return updHM(s);
+    return s || "—";
+  }
   function toMin(t){
     var m = /^(\d{1,2}):(\d{2})/.exec(t || "");
     if(!m) return 99999;
