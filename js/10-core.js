@@ -19,7 +19,7 @@ function fetchDataJson(){
         .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
     });
 }
-  var DB = null, dateIdx = 1, query = "";
+  var DB = null, dateIdx = 1, query = "", starOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班 */
   var hideCargo = true, hidePax = false, onlyHas = true, hideCX = false, dirMode = "both";
   /* T1M 專頁 config：t1m.html 經 window.__T1M_AIRLINES 傳航空公司名單、window.__T1M_WATCH_KEY 分開存備註；
      主頁唔設呢兩個 flag，行為完全唔變 */
@@ -171,6 +171,12 @@ function fetchDataJson(){
       el.hidden = true;
     }
   }
+  /* 更新時間短顯示：generated_at 係 "2026-11-19 04:57 HKT"，淨攞 HH:MM */
+  function updHM(s){
+    if(!s) return "—";
+    var m = /(\d{1,2}:\d{2})/.exec(s);
+    return m ? m[1] : s;
+  }
   function toMin(t){
     var m = /^(\d{1,2}):(\d{2})/.exec(t || "");
     if(!m) return 99999;
@@ -190,6 +196,8 @@ function fetchDataJson(){
   }
 
   /* 泊位色 */
+  /* L15：真 bay 先算數——"—"／空唔係 bay，唔好紅住個 — */
+  function isRealBay(s){ return !!s && s !== "—"; }
   function standColorCls(s){
     s = (s || "").trim();
     var c = s.charAt(0).toUpperCase();
@@ -205,15 +213,13 @@ function fetchDataJson(){
   }
   function standHtml(typ, f){
     var ms = manualStand(typ, f);
-    var inner, c;
-    if(ms){ inner = esc(ms); c = standColorCls(ms); }
-    else if(f.stand_old && f.stand_old !== f.stand){
-      /* bay 轉過：淨顯示新 bay，紅色提示；舊 bay 撳入詳情先見 */
-      inner = "<span class='stchg'>"+esc(f.stand)+"</span>";
-      c = standColorCls(f.stand);
-    } else { inner = esc(f.stand); c = standColorCls(f.stand); }
+    var shown = ms || f.stand;
+    /* L15：stand 係 —／空但 stand_old 存在嗰陣唔紅；L16：高亮 pill 入面唔用紅字（紅落藍／紫底睇唔到） */
+    var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
+    var c = standColorCls(shown);
+    var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
     if(!c) return inner;
-    if(hlArea && standArea(typ, f) === hlArea) return "<span class='sthl "+c+"'>"+inner+"</span>";
+    if(hlArea && standArea(typ, f) === hlArea) return "<span class='sthl "+c+"'>"+esc(shown)+"</span>";
     return "<span class='st "+c+"'>"+inner+"</span>";
   }
 
@@ -237,6 +243,35 @@ function fetchDataJson(){
     if(removed) saveWatch();
   }
 
+  /* M16：留返舊 est（跟主站 old_ests 一模一樣）——班機 status 轉做 Gate Closed／Final Call／Boarding 之後，
+     機場唔再俾「Est at」，新數據 est 變 —；舊 est 未有實際時間之前仍然有效，留返佢，唔好跌返原定時間唔紅。
+     條件（同主站一樣）：新 est 係 —、新 ata 係 —（未飛）、舊 DB 有實 est。飛咗就唔留（ata 一出 est 無用），
+     跌出 3 日窗口就自動唔留。舊 DB 入面嘅 est 本身可能已經係留返嚟嘅，所以保留會一路鏈落去。
+     喺每個 M12 覆寫點（新數據取代舊 DB 之前）調用，改新數據 in-place。 */
+  function mergeOldEst(d){
+    if(!DB || !d || !d.days) return;
+    var oldMap = {};
+    var od = DB.days || {};
+    Object.keys(od).forEach(function(date){
+      ["arrival", "departure"].forEach(function(tk){
+        (od[date][tk] || []).forEach(function(f){
+          if(f && f.est && f.est !== "—" && f.flight_id){
+            oldMap[date + "|" + tk + "|" + f.flight_id] = [f.est, f.est_date || ""];
+          }
+        });
+      });
+    });
+    Object.keys(d.days || {}).forEach(function(date){
+      ["arrival", "departure"].forEach(function(tk){
+        (d.days[date][tk] || []).forEach(function(f){
+          if(f && f.est === "—" && f.ata === "—" && f.flight_id){
+            var oe = oldMap[date + "|" + tk + "|" + f.flight_id];
+            if(oe){ f.est = oe[0]; f.est_date = oe[1]; }
+          }
+        });
+      });
+    });
+  }
   function getLists(){
     if(!DB || !DB.dates || !DB.days) return {arr:[], dep:[]};
     pruneWatch(); pruneHidden();
@@ -294,6 +329,32 @@ function fetchDataJson(){
     return {arr:arr, dep:dep};
   }
 
+  /* 星掣／關注頁共用：呢班機係咪「關注＋有備註」——航班關注、bay 關注、有備註，任一中即係 */
+  function isStarFlight(typ, f){
+    var fid = "";
+    try{ fid = opId(f).toUpperCase(); }catch(e){}
+    /* 1. 航班關注（@ 或 +） */
+    try{ if(typeof flightWatches !== "undefined" && (flightWatches[fid] || flightWatches[fid + "|" + typ])) return true; }catch(e){}
+    /* 2. Bay 關注：而家個 bay 喺 watch list 入面 */
+    try{
+      if(typeof watchBays !== "undefined"){
+        var bay = ((manualStand(typ, f) || f.stand || "") + "").toUpperCase();
+        if(bay && watchBays[bay]) return true;
+      }
+    }catch(e){}
+    /* 3. 有備註 */
+    try{ if(hasNote(typ, f)) return true; }catch(e){}
+    return false;
+  }
+  /* 星掣數字章：而家呢日（已過基本篩選）有幾多班關注＋有備註 */
+  function starOnlyCount(){
+    if(!DB || !DB.dates || !DB.days) return 0;
+    var g = getLists(), n = 0, i;
+    for(i=0;i<g.arr.length;i++) if(isStarFlight('arrival', g.arr[i])) n++;
+    for(i=0;i<g.dep.length;i++) if(isStarFlight('departure', g.dep[i])) n++;
+    return n;
+  }
+
   function merged(){
     if(!DB || !DB.dates || !DB.days) return [];
     var g = getLists();
@@ -302,24 +363,9 @@ function fetchDataJson(){
     g.arr.forEach(function(f){ items.push({sk:skDate(f, fdate, false), typ:'arrival', f:f}); });
     g.dep.forEach(function(f){ items.push({sk:skDate(f, fdate, true), typ:'departure', f:f}); });
     items.sort(function(a,b){ return a.sk-b.sk; });
-    /* 關注頁模式：淨顯示關注航班／關注 bay／有備註嘅航班 */
-    if(window.__WATCH_ONLY){
-      items = items.filter(function(it){
-        var fid = "";
-        try{ fid = opId(it.f).toUpperCase(); }catch(e){}
-        /* 1. 航班關注（@ 或 +） */
-        try{ if(typeof flightWatches !== "undefined" && (flightWatches[fid] || flightWatches[fid + "|" + it.typ])) return true; }catch(e){}
-        /* 2. Bay 關注：而家個 bay 喺 watch list 入面 */
-        try{
-          if(typeof watchBays !== "undefined"){
-            var bay = ((manualStand(it.typ, it.f) || it.f.stand || "") + "").toUpperCase();
-            if(bay && watchBays[bay]) return true;
-          }
-        }catch(e){}
-        /* 3. 有備註 */
-        try{ if(hasNote(it.typ, it.f)) return true; }catch(e){}
-        return false;
-      });
+    /* 關注頁模式／星掣：淨顯示關注航班／關注 bay／有備註嘅航班 */
+    if(window.__WATCH_ONLY || starOnly){
+      items = items.filter(function(it){ return isStarFlight(it.typ, it.f); });
     }
     return items;
   }
@@ -376,7 +422,7 @@ function fetchDataJson(){
              "<button class='nbtn' data-act='note-save' style='padding:6px 12px;font-size:13px;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' data-act='note-cancel' style='padding:6px 12px;font-size:13px;'>刪除</button>"+followBtn+"</div>";
       }
     }else if(note){
-      h += "<div><span>備註：</span>"+esc(note)+"</div>";
+      h += "<div><span>備註：</span>"+esc(note)+" <button class='nbtn' data-act='note-edit' style='padding:2px 8px;font-size:12px;'>編輯</button></div>";
     }
     /* 時間變動（離港）／延誤（到港） */
     if(f.est && f.est !== "—" && f.eta && f.eta !== "—" && f.est !== f.eta){
@@ -408,8 +454,14 @@ function fetchDataJson(){
     }else{
       if(f.hall && f.hall !== "—") h += "<div><span>大堂：</span>"+esc(f.hall)+"</div>";
     }
-    if(f.stand_old && f.stand_old !== f.stand){
+    /* L15：stand 係 —／空嗰陣唔好話「泊位變動：S35 → —」（bay 唔見咗，唔係轉咗） */
+    if(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
       h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+esc(f.stand_old)+" → "+esc(f.stand)+"</div>";
+    }
+    /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
+    var msD = manualStand(typ, f);
+    if(msD && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
+      h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+esc(f.stand_old)+" → "+esc(f.stand)+"）</div>";
     }
     // FR24 用嘅 flight id：去空格＋去數字前導零（CX091→cx91）
     var frId = opId(f).toLowerCase().replace(/^([a-z]+)0+(\d)/, "$1$2");
@@ -465,12 +517,8 @@ function fetchDataJson(){
       el.id = "toast";
       document.body.appendChild(el);
     }
-    /* big=1：大版提示（例如 @ 加入關注），置中＋大字＋國泰綠底 */
-    if(big){
-      el.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#006b6e;color:#fff;padding:16px 28px;border-radius:12px;font-size:18px;font-weight:700;z-index:9999;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.3);";
-    }else{
-      el.style.cssText = "position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99;white-space:nowrap;";
-    }
+    /* 2026-11-23 統一提示：全部貼住頂部（搜尋欄下面，stickybar 高度＋8px）、國泰綠底白字，不再分大細／上下黑白 */
+    el.style.cssText = "position:fixed;left:50%;top:calc(var(--barH,180px) + 8px);transform:translateX(-50%);background:#006b6e;color:#fff;padding:12px 22px;border-radius:10px;font-size:16px;font-weight:700;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.25);";
     el.textContent = msg; el.style.display = "block";
     if(toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ el.style.display = "none"; }, big ? 2500 : 1800);
