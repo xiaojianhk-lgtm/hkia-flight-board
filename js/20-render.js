@@ -126,6 +126,9 @@
         var _g = getLists();
         var _qc = $("qcounts");
         if(_qc) _qc.textContent = "（到港" + _g.arr.length + "班/離港" + _g.dep.length + "班）";
+        /* 主頁頭頂計數：T1M 冇 #adCount 會 skip；唔加返呢行主頁會永遠顯示「—」 */
+        var _ac = $("adCount");
+        if(_ac) _ac.textContent = "到港 " + _g.arr.length + " / 離港 " + _g.dep.length;
       }
     }catch(e){}
   }
