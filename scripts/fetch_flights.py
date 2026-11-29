@@ -93,8 +93,12 @@ def parse_status_date(status: str) -> str:
 
 def infer_actual_date(flight_date: str, eta: str, actual: str) -> str:
     """Infer the date of an actual (ata/atd) time when the API gives no date.
-    If actual is >12h earlier than scheduled by clock, it's the previous day
-    (early arrival crossing midnight); if >12h later, it's the next day."""
+    Delay direction uses 1200 min (20h), not 720: DL9887 delayed 15h11m
+    (07:40->22:51) and DL087 delayed 13h50m (07:40->21:30) are genuine
+    same-day delays; 720 misjudged them as the previous day. A >12h early
+    arrival is implausible, so a long delay is always the same day; only a
+    clock gap near 24h (both times hugging midnight) means the previous day.
+    Early/cross-midnight direction keeps 720."""
     def _tm(t):
         m = re.match(r"(\d{1,2}):(\d{2})", t or "")
         return int(m.group(1)) * 60 + int(m.group(2)) if m else None
@@ -105,7 +109,7 @@ def infer_actual_date(flight_date: str, eta: str, actual: str) -> str:
         base = datetime.strptime(flight_date, "%Y-%m-%d")
     except Exception:
         return flight_date
-    if am > em + 720:
+    if am > em + 1200:
         return (base - timedelta(days=1)).strftime("%Y-%m-%d")
     if am < em - 720:
         return (base + timedelta(days=1)).strftime("%Y-%m-%d")
