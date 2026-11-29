@@ -45,20 +45,19 @@
       var key = itemKey(it);
       var ilv = inspLevel(typ, f);
       var adir = "<span class='adir'>"+(typ==="arrival"?"↓":"↑")+"</span>";
-      var fidCell = "<td class='fid'>"+(typ==="arrival"?adir:"")+"<span class='fidtxt'>"+esc(opId(f))+"</span>"+dateTag(f)+badge(f)+(hn?" <span class='nst'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6'/><path d='M16 13H8'/><path d='M16 17H8'/></svg></span>":"")+(!hn && isFw?" <span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>":"")+(ilv>=1?" <span class='tmark inspk'>✓</span>":"")+"</td>";
-      var tMark2 = ilv>=2 ? "<span class='tmark inspk ab'>✓</span>" : "";
+      var fidCell = "<td class='fid'>"+(typ==="arrival"?adir:"")+"<span class='fidtxt"+(ilv>=1?" insp-ell":"")+"'>"+esc(opId(f))+"</span>"+dateTag(f)+badge(f)+(hn?" <span class='nst'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><path d='M14 2v6h6'/><path d='M16 13H8'/><path d='M16 17H8'/></svg></span>":"")+(!hn && isFw?" <span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>":"")+"</td>";
       /* v225：有本地機尾號先畫兩行細字，冇／出錯一律畫返航點（50-reg.js 載入失敗都唔會死頁） */
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
       try{ if(typeof regApcCell === "function") apcHtml = regApcCell(typ,f); }catch(e){}
       if(typ === 'arrival'){
         html += "<tr class='"+cls+"' data-k='"+i+"'>"+fidCell+"<td></td>"+
                 apcHtml+
-                "<td class='time tcol'><span class='twrap'>"+arrTimeHtml(f)+tMark2+"</span></td><td class='tcol'></td>"+
+                "<td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+arrTimeHtml(f)+"</span></td><td class='tcol'></td>"+
                 "<td class='bayc'>"+standHtml(typ,f)+"</td></tr>";
       }else{
         html += "<tr class='"+cls+"' data-k='"+i+"'><td>"+adir+"</td>"+fidCell+
                 apcHtml+
-                "<td class='tcol'></td><td class='time tcol'><span class='twrap'>"+depTimeHtml(f)+tMark2+"</span></td>"+
+                "<td class='tcol'></td><td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+depTimeHtml(f)+"</span></td>"+
                 "<td class='bayc'>"+standHtml(typ,f)+"</td></tr>";
       }
       if(detailKey === key){
