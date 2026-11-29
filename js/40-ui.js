@@ -822,8 +822,16 @@
   }
   buildLedClock();
   tickTsNow();
-  /* L14：隱藏 tab 唔跑 1 秒 interval */
-  setInterval(function(){ if(!document.hidden) tickTsNow(); }, 1000);
+  /* 2026-11-29：對齊牆鐘秒邊界，唔好用 setInterval(1000)——setInterval 唔跟秒邊界，
+     頁面時鐘會成日比手機慢一截（手機喺 12:00:06.000 跳秒，頁面要到 12:00:06.700 先跳，
+     睇落就係慢一秒）。每次由而家時間計返下一個秒邊界，唔會累積漂移。 */
+  (function scheduleTick(){
+    var delay = 1000 - (Date.now() % 1000);
+    setTimeout(function(){
+      if(!document.hidden) tickTsNow();
+      scheduleTick();
+    }, delay);
+  })();
 
   /* 靜默更新 */
   var lastActive = Date.now();
