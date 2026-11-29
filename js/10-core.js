@@ -101,6 +101,8 @@ function fetchDataJson(){
   }
   /* 同區高亮狀態（唔 save，純睇嘢用） */
   var hlArea = null;
+  /* 精確 Bay 高亮狀態（2026-11-29：長按航班編號，唔 save，純睇嘢用；同 hlArea 互斥） */
+  var hlBay = null;
 
   var HAS_PAX_CODES = ["CX","PX","JX","KE","JL","QR","FJ","BI","LH","LX","DL","UO","AK","FD","Z2","QZ","GK","9G","7C"];
   var HAS_CARGO_CODES = ["CX","LD","QY","3V","C6","D4","MS","CK","AK","Z2","GH"];
@@ -223,6 +225,8 @@ function fetchDataJson(){
     var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
     var c = standColorCls(shown);
     var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
+    /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class */
+    if(hlBay && isRealBay(shown) && (shown + "").toUpperCase() === hlBay) return "<span class='sthb'>"+esc(shown)+"</span>";
     if(!c) return inner;
     if(hlArea && standArea(typ, f) === hlArea) return "<span class='sthl "+c+"'>"+esc(shown)+"</span>";
     return "<span class='st "+c+"'>"+inner+"</span>";
