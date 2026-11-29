@@ -200,6 +200,8 @@ def main() -> int:
     old_stand_olds = {}
     old_stand_miss = {}
     old_stand_lasts = {}
+    old_est_hists = {}
+    old_stand_hists = {}
     if os.path.exists(out_path):
         try:
             with open(out_path, encoding="utf-8") as fh:
@@ -216,6 +218,10 @@ def main() -> int:
                             old_stand_miss[(d, tk, f.get("flight_id"))] = f.get("stand_miss")
                         if f.get("est") and f.get("est") != "—":
                             old_ests[(d, tk, f.get("flight_id"))] = (f.get("est"), f.get("est_date") or "")
+                        if f.get("est_hist"):
+                            old_est_hists[(d, tk, f.get("flight_id"))] = list(f["est_hist"])
+                        if f.get("stand_hist"):
+                            old_stand_hists[(d, tk, f.get("flight_id"))] = list(f["stand_hist"])
         except (json.JSONDecodeError, OSError) as exc:
             print(f"WARN: existing data.json unreadable ({exc}), rewriting", file=sys.stderr)
             old_payload = None
@@ -291,6 +297,22 @@ def main() -> int:
                             oe = old_ests.get((date, key, fl["flight_id"]))
                             if oe:
                                 fl["est"], fl["est_date"] = oe[0], oe[1]
+                        # 改動歷史鏈（詳情顯示「原定 → 第一次 → 第二次」）：
+                        # est_hist = [原定 eta, ...中間 est, 而家 est]，最多 6 個（eta＋4 中間＋而家）。
+                        _ph = old_est_hists.get((date, key, fl["flight_id"]))
+                        _pe = (old_ests.get((date, key, fl["flight_id"])) or (None,))[0]
+                        _ce = fl["est"]
+                        if _ce and _ce != "—" and _ce != fl["eta"]:
+                            if _ph and len(_ph) >= 2:
+                                if _ce != _ph[-1]:
+                                    _nh = _ph + [_ce]
+                                    if len(_nh) > 6:
+                                        _nh = [_nh[0]] + _nh[-5:]
+                                    fl["est_hist"] = _nh
+                                else:
+                                    fl["est_hist"] = list(_ph)
+                            elif _pe and _pe != "—" and _pe != fl["eta"] and _ce != _pe:
+                                fl["est_hist"] = [fl["eta"], _pe, _ce]
                         if arrival:
                             # Learn number -> letter from arrival stands.
                             pm = STAND_PREFIX_RE.match(fl["stand"])
@@ -479,6 +501,33 @@ def main() -> int:
                     # 同而家唔同（S11 → — → S41）：一樣算變動，紅色照出
                     fl["stand_old"] = prev_last_d
                 fl.pop("stand_last", None)
+
+    # 改動歷史鏈（bay）：stand_hist = [之前嘅 bay..., 而家嘅 bay]，最多 5 個。
+    # 獨立一轉，唔掂上面嘅 stand 判斷邏輯；詳情顯示成條鏈（例如 W40 → S23 → S11）。
+    for date in dates:
+        day = days.get(date)
+        if not day:
+            continue
+        for key in ("arrival", "departure"):
+            for fl in day.get(key, []):
+                k = (date, key, fl["flight_id"])
+                cur = fl.get("stand")
+                old = fl.get("stand_old")
+                ph = old_stand_hists.get(k)
+                if cur and cur != "—":
+                    if ph and len(ph) >= 2:
+                        if cur != ph[-1]:
+                            nh = ph + [cur]
+                            if len(nh) > 5:
+                                nh = nh[-5:]
+                            fl["stand_hist"] = nh
+                        else:
+                            fl["stand_hist"] = list(ph)
+                    elif old and old != "—" and old != cur:
+                        fl["stand_hist"] = [old, cur]
+                elif ph and len(ph) >= 2:
+                    # 而家冇 bay（甩咗）：歷史鏈留返，等 bay 返嚟嗰陣繼續（前端唔顯示，因為 stand 係 —）。
+                    fl["stand_hist"] = list(ph)
 
     if map_changed:
         tmp_map = prefix_path + ".tmp"
