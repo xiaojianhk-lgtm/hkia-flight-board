@@ -324,8 +324,8 @@
     })();
   })();
 
-  /* 長按：Bay 格=高亮同區泊位，其他位=加備註／手動泊位 */
-  var pressOnBay = false;
+  /* 長按：Bay 格=高亮同區泊位；航班編號=高亮相同 Bay（2026-11-29，B 金底）；其他位=加備註／手動泊位 */
+  var pressOnBay = false, pressOnFid = false;
   function pressStart(e){
     if(pressTimer) clearTimeout(pressTimer);
     var row = rowFromEvent(e);
@@ -335,6 +335,7 @@
     if(!it) return;
     pressItem = it;
     pressOnBay = !!(e.target.closest && e.target.closest("td.bayc"));
+    pressOnFid = !!(e.target.closest && e.target.closest("td.fid"));
     /* 記低起始位，輕微郁唔當取消（Android 好易震） */
     var t0 = (e.touches && e.touches[0]) || e;
     pressSX = t0.clientX; pressSY = t0.clientY;
@@ -344,7 +345,10 @@
       cancelNoteOpen();  /* 長按開編輯器：取消排緊嘅點開 */
       if(pressOnBay){
         var area = standArea(pressItem.typ, pressItem.f);
-        if(area){ hlArea = (hlArea === area) ? null : area; render(); }
+        if(area){ hlBay = null; hlArea = (hlArea === area) ? null : area; render(); }
+      }else if(pressOnFid){
+        var bay = ((manualStand(pressItem.typ, pressItem.f) || pressItem.f.stand || "") + "").toUpperCase();
+        if(bay && isRealBay(bay)){ hlArea = null; hlBay = (hlBay === bay) ? null : bay; render(); }
       }else{
         var k = itemKey(pressItem);
         if(!WATCH[k]) WATCH[k] = {};
