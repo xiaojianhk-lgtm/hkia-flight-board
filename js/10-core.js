@@ -452,10 +452,8 @@ function fetchDataJson(){
           var th = (f.est_hist && f.est_hist.length >= 2) ? f.est_hist : [f.eta, f.est];
           h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+"</div>";
         }else{
-          var dline = dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘";
-          // 到港：延誤分鐘數照舊，改過 2 次以上加埋條鏈。
-          var th2 = (f.est_hist && f.est_hist.length >= 3) ? "（"+f.est_hist.map(function(x){ return esc(x); }).join(" → ")+"）" : "";
-          h += "<div><span>時間：</span>"+esc(dline)+th2+"</div>";
+          // 到港：淨係延誤分鐘數，唔加鏈（免得太長）。
+          h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+"</div>";
         }
       }
     }
@@ -466,14 +464,14 @@ function fetchDataJson(){
     }
     /* L15：stand 係 —／空嗰陣唔好話「泊位變動：S35 → —」（bay 唔見咗，唔係轉咗） */
     if(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      // 改動歷史鏈：有就顯示成條鏈（W40 → S23 → S11），冇就舊 → 新。
-      var bh = (f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      // 改動歷史鏈：淨離港先顯示成條鏈（W40 → S23 → S11）；到港淨舊 → 新，免得太長。
+      var bh = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+bh.map(function(x){ return esc(x); }).join(" → ")+"</div>";
     }
     /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
     var msD = manualStand(typ, f);
     if(msD && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      var bh2 = (f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      var bh2 = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+bh2.map(function(x){ return esc(x); }).join(" → ")+"）</div>";
     }
     // FR24 用嘅 flight id：去空格＋去數字前導零（CX091→cx91）
