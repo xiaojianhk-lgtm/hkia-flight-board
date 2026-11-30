@@ -314,27 +314,32 @@ try{
   .modeseg button.on{color:var(--accent2); font-weight:700; border-color:var(--accent2); position:relative; z-index:1; background:rgba(84,193,179,.16);}
   
   .searchrow{padding:8px 2px 6px;}
-  #watchpills{display:flex; flex-wrap:wrap; gap:6px; align-items:center;}
-  #watchpills[hidden]{display:none;}
-  #pilltogglebtn{
-    width:28px; height:28px; border-radius:50%; padding:0; flex-shrink:0;
-    border:1.5px solid var(--accent); background:var(--card);
-    color:var(--accent); font-size:11px; font-weight:700; cursor:pointer;
-    display:inline-flex; align-items:center; justify-content:center;
-    margin-left:auto; margin-top:6px;
+  .searchrow-top{display:flex; gap:8px; align-items:stretch;}
+  .searchrow-top .swrap{flex:1; min-width:0;}
+  .starbtn{
+    position:relative; flex-shrink:0; width:44px; height:auto; border-radius:10px;
+    border:1.5px solid var(--line); background:transparent; cursor:pointer; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    -webkit-tap-highlight-color:transparent;
   }
-  .watchpill.rowhide{display:none;}
-  .watchpill{
-    display:inline-flex; align-items:center; gap:6px;
-    margin-top:6px; padding:4px 6px 4px 10px; border-radius:14px;
-    background:var(--card); border:1px solid var(--accent);
-    color:var(--text); font-size:12px;
+  .starbtn svg{color:var(--muted);}
+  .starbtn.on{border-color:#b8860b; background:rgba(184,134,11,.12);}
+  .starbtn.on svg{color:#b8860b; fill:#b8860b;}
+  .starbadge{
+    position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:10px;
+    background:#b8860b; color:#fff; font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box;
   }
-  .watchpill[hidden]{display:none;}
-  .watchpill button{
-    background:none; border:none; color:var(--muted);
-    font-size:14px; cursor:pointer; padding:0 4px; line-height:1;
-  }
+  .starbadge[hidden]{display:none;}
+  /* 關注中卡片（2026-11-30）：列表頂顯示關注緊嘅 Bay／航班，撳 ✕ 即取消 */
+  .watchcard{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 10px; margin:0 0 8px;}
+  .watchcard[hidden]{display:none;}
+  .watchcard .wc-title{font-size:12px; font-weight:700; color:#b8860b;}
+  .watchcard .wc-row{display:flex; align-items:center; gap:4px; margin-top:3px; flex-wrap:wrap;}
+  .watchcard .wc-lb{font-size:12px; color:var(--muted); width:32px; flex:none;}
+  .watchcard .wc-none{font-size:12px; color:var(--muted); margin-top:4px;}
+  .wchip{display:inline-flex; align-items:center; gap:2px; background:transparent; border:1px solid #b8860b; color:var(--text); border-radius:999px; padding:1px 2px 1px 8px; font-size:13px;}
+  .wchip .wx{width:18px; height:18px; border:none; background:transparent; color:#c00; font-size:12px; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;}
   /* 泊位到位提醒 */
   #watchalert{
     position:fixed; left:50%; top:16%; transform:translateX(-50%);
@@ -667,16 +672,22 @@ try{(function(){
     </div>
   </div>
   <div class="searchrow">
-    <div class="swrap">
-      <input id="q" type="search" placeholder="搜尋 Flight ID／來往地／泊位／備註…" autocomplete="off">
-      <button id="qclear" class="qclear" aria-label="清除">✕</button>
+    <div class="searchrow-top">
+      <div class="swrap">
+        <input id="q" type="search" placeholder="搜尋 Flight ID／來往地／泊位／備註…" autocomplete="off">
+        <button id="qclear" class="qclear" aria-label="清除">✕</button>
+      </div>
+      <button id="starBtn" class="starbtn" aria-label="只顯示關注和有備註的航班">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z"/></svg>
+        <span id="starBadge" class="starbadge" hidden>0</span>
+      </button>
     </div>
-    <div id="watchpills" hidden></div>
   </div>
 </div></div>
 
 <main>
   <div id="ptr" aria-hidden="true"><div class="ptrspin"></div><div class="ptrlabel">下拉更新</div></div>
+  <div id="watchCard" class="watchcard" hidden></div>
   <table>
     <colgroup>
       <col style="width:20%"><col style="width:19%"><col style="width:11%"><col style="width:17%"><col style="width:17%"><col style="width:16%">
