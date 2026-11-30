@@ -159,6 +159,8 @@ try{
   }
   #fabSearch:active{ transform:scale(.92); }
   [data-theme="dark"] #fabSearch{ border-color:rgba(255,255,255,.16); background:rgba(16,36,56,.45); box-shadow:0 4px 12px rgba(0,0,0,.3); }
+  /* 桌面版：頂部搜尋列已經夠用，右下角浮動搜尋掣隱藏 */
+  @media (min-width:768px){ #fabSearch{ display:none; } }
   #stickyTs{padding:2px 0 4px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .ts{font-size:12px; color:var(--muted); margin-top:2px;}
   .ts b{color:var(--accent); font-weight:600;}
@@ -245,7 +247,7 @@ try{
   }
   .swrap.hasq .qclear{display:block;}
   /* 搜尋框班數（2026-11-23）：獨立元素，細字 11px，打字嗰陣都唔隱藏；有字嗰陣讓位俾清除掣 */
-  #qcounts{position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--muted); white-space:nowrap; pointer-events:none;}
+  #qcounts{position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--muted); white-space:nowrap; pointer-events:none;}
   .swrap.hasq #qcounts{right:42px;}
   /* 星掣（2026-11-21）：搜尋列右邊，撳一下淨顯示關注＋有備註航班；2026-11-21 晚：高度跟返搜尋欄（stretch） */
   .searchrow-top{display:flex; gap:8px; align-items:stretch;}
@@ -265,6 +267,15 @@ try{
     display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box;
   }
   .starbadge[hidden]{display:none;}
+  /* 關注中卡片（2026-11-30，T1M 跟上）：列表頂顯示關注緊嘅 Bay／航班，撳 ✕ 即取消 */
+  .watchcard{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 10px; margin:0 0 8px;}
+  .watchcard[hidden]{display:none;}
+  .watchcard .wc-title{font-size:12px; font-weight:700; color:#b8860b;}
+  .watchcard .wc-row{display:flex; align-items:center; gap:4px; margin-top:3px; flex-wrap:wrap;}
+  .watchcard .wc-lb{font-size:12px; color:var(--muted); width:32px; flex:none;}
+  .watchcard .wc-none{font-size:12px; color:var(--muted); margin-top:4px;}
+  .wchip{display:inline-flex; align-items:center; gap:2px; background:transparent; border:1px solid #b8860b; color:var(--text); border-radius:999px; padding:1px 2px 1px 8px; font-size:13px;}
+  .wchip .wx{width:18px; height:18px; border:none; background:transparent; color:#c00; font-size:12px; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;}
   /* 手機版計數列逼埋一行：字稍細、間距收窄 */
   @media (max-width:719px){
     .countrow{gap:6px;}
@@ -334,7 +345,7 @@ try{
   .st{font-weight:600;}
   .stchg{color:var(--red);}
   /* 取消 */
-  tr.cancelled td{opacity:.5;}
+  tr.cancelled td{opacity:.78;}
   .cbadge{
     display:inline-block; font-size:.615em; background:var(--badge-bg); color:var(--badge-fg);
     border:1px solid var(--badge-bd); border-radius:3px; padding:0 2px; margin-left:2px;
@@ -427,9 +438,9 @@ try{
   #gate{position:fixed; inset:0; z-index:9999; background:var(--bg);
     display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px;}
   #gate[hidden]{display:none;}
-  #gate .gcard{background:var(--card); border:1px solid var(--line); border-radius:18px;
+  #gate .gcard{background:linear-gradient(160deg, var(--card) 0%, var(--bg2) 100%); border:1px solid var(--line); border-radius:18px;
     padding:36px 32px 28px; display:flex; flex-direction:column; align-items:center; gap:12px;
-    width:min(88vw, 320px); box-shadow:0 8px 32px rgba(0,0,0,.12);}
+    width:min(88vw, 360px); box-shadow:0 8px 32px rgba(0,0,0,.12);}
   #gate .glogo{height:48px; width:auto;}
   #gate .gtitle{font-size:22px; font-weight:800; letter-spacing:6px; text-indent:6px;}
   #gate .gsub{font-size:11px; letter-spacing:3px; color:var(--muted); margin-bottom:8px;}
@@ -624,18 +635,23 @@ try{(function(){
     <h3>關於航班資訊</h3>
     <h4>操作</h4>
     <ul>
-      <li>點一下航班：加備註，存喺呢部機。</li>
-      <li>連點兩下：跳返時間線。</li>
+      <li>點擊航班：可添加備註，僅儲存於本機。</li>
+      <li>雙擊：返回時間線。</li>
+    </ul>
+    <h4>時間標記</h4>
+    <ul>
+      <li>到港：<b>A</b> 到閘口 · <b>L</b> 已降落 · <b>E</b> 預計 · <b>S</b> 原定</li>
+      <li>離港：<b>A</b> 已起飛 · <b>E</b> 預計</li>
     </ul>
     <h4>提醒</h4>
     <ul>
-      <li>未來 60 分鐘內落雨（雨量 ≥0.2mm）就彈 banner 通知（Open-Meteo 預報，預設開啟；同一場雨淨彈一次）。</li>
+      <li>未來 60 分鐘內如有降雨（雨量 ≥0.2mm），將彈出橫幅通知（Open-Meteo 預報，預設開啟；同一場雨僅通知一次）。</li>
     </ul>
     <h4>數據</h4>
     <ul>
-      <li>每 3 分鐘自動更新一次（你啱啱郁過嗰陣會等下次，唔會打斷你）。</li>
-      <li>想即刻要最新：向下拉，或者撳右上角 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:1em;height:1em;vertical-align:-0.15em;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 圖標，會即場攞最新數據（顯示「已更新 ✓」／「已是最新」）。</li>
-      <li>航班資料即場向機管局攞；天氣來自 Open-Meteo。</li>
+      <li>每 3 分鐘自動更新一次（若您剛操作過，將等候下次更新，以免打斷操作）。</li>
+      <li>如需即時獲取最新資料：向下拉，或點擊右上角 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:1em;height:1em;vertical-align:-0.15em;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 圖標，將即場獲取最新數據（顯示「已更新 ✓」／「已是最新」）。</li>
+      <li>航班資料即場向機管局獲取；天氣資料來自 Open-Meteo。</li>
     </ul>
     <div style="color:var(--muted);font-size:11px;text-align:center;margin:8px 0 4px;">穩定版 v5</div>
     <details style="margin:8px 0; font-size:12px; color:var(--muted);">
@@ -693,6 +709,7 @@ try{(function(){
 
 <main>
   <div id="ptr" aria-hidden="true"><div class="ptrspin"></div><div class="ptrlabel">下拉更新</div></div>
+  <div id="watchCard" class="watchcard" hidden></div>
   <table>
     <colgroup>
       <col style="width:20%"><col style="width:19%"><col style="width:11%"><col style="width:17%"><col style="width:17%"><col style="width:16%">
