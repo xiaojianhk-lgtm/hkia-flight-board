@@ -121,6 +121,28 @@
       }
     }
   });
+  /* 關注中卡片（2026-11-30，T1M）：撳 chip 入面嘅 ✕ 即取消關注；主頁冇 #watchCard，呢段唔會觸發 */
+  var _watchCard = $("watchCard");
+  if(_watchCard) _watchCard.addEventListener("click", function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    var bayEl = t.closest("[data-disarm-bay]");
+    if(bayEl){
+      var bay = bayEl.getAttribute("data-disarm-bay");
+      try{ if(typeof disarmWatch === "function") disarmWatch(bay); }catch(err){}
+      if(typeof showToast === "function") showToast("已取消關注 " + bay, true);
+      render();
+      return;
+    }
+    var flEl = t.closest("[data-disarm-flight]");
+    if(flEl){
+      var fkey = flEl.getAttribute("data-disarm-flight");
+      try{ if(typeof disarmFlightWatch === "function") disarmFlightWatch(fkey); }catch(err){}
+      var fidOnly = (fkey || "").split("|")[0];
+      if(typeof showToast === "function") showToast("已取消關注 " + fidOnly, true);
+      render();
+    }
+  });
   /* 客/貨兩段式切換（nld.html 冇呢粒掣，佢強制貨運模式） */
   (function(){
     var seg = $("modeSeg");
