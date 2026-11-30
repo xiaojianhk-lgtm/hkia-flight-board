@@ -922,48 +922,11 @@
       if(window.__hkiaCheckTemp) window.__hkiaCheckTemp();
     }
   });
-  /* 雙擊到港／離港標題欄：主頁↔關注頁跳轉（隱藏功能） */
+  /* 標題欄長按隱藏方向（主頁 hkiaflight.html＋T1M t1m.html）——雙擊跳關注頁已取消（2026-11-30，改用星掣） */
   (function(){
-    /* 關注頁唔顯示 pill（成頁都係關注，唔使再提示） */
-    if(window.__WATCH_ONLY){
-      var wp = document.getElementById("watchpills");
-      if(wp) wp.style.display = "none";
-    }
     var thead = document.querySelector("thead");
     if(!thead) return;
-    /* 用原生 dblclick（唔用手動計時，避免同 browser timing 打架）；
-       stopPropagation 擋住 document 層嘅時間線跳轉 */
-    function goWatch(){
-      if(window.__WATCH_ONLY){
-        location.href = "./hkiaflight.html";
-      }else{
-        location.href = "./watch.html";
-      }
-    }
-    thead.addEventListener("dblclick", function(e){
-      if(isZoomed()) return;
-      e.preventDefault();
-      e.stopPropagation();
-      goWatch();
-    });
-    /* 手機 touchend 版雙擊（iOS 有時唔出 dblclick） */
-    var thLastTap = 0;
-    thead.addEventListener("touchend", function(e){
-      var now = Date.now();
-      if(window.__thLongFired){ window.__thLongFired = false; thLastTap = 0; return; }
-      if(e.touches && e.touches.length > 0) return;
-      if(isZoomed()){ thLastTap = 0; return; }
-      if(now - thLastTap < 500){
-        thLastTap = 0;
-        e.preventDefault();
-        e.stopPropagation();
-        goWatch();
-      }else{
-        thLastTap = now;
-      }
-    }, {passive:false});
-    /* 長按標題隱藏方向（主頁 hkiaflight.html＋T1M t1m.html）：長按到港=淨到港，長按離港=淨離港，再長按返正常；
-       門檻 600ms（雙擊窗口 500ms，撳住超過 500ms 一定唔會誤判雙擊）；長按成功設旗標斷之後嗰下 touchend 嘅雙擊鏈 */
+    /* 長按到港=淨到港，長按離港=淨離港，再長按返正常；門檻 600ms */
     if(/(^\/$|^\/hkiaflight$|index\.html$|hkiaflight\.html$|t1m\.html$)/.test(location.pathname)){
       var ths = thead.querySelectorAll("th");
       function toggleDirMode(side){
@@ -980,7 +943,7 @@
         function start(){
           if(timer) clearTimeout(timer);
           timer = setTimeout(function(){
-            timer = null; thLastTap = 0; window.__thLongFired = true;
+            timer = null;
             toggleDirMode(side);
           }, 600);
         }
