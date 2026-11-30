@@ -844,7 +844,7 @@
     }
     /* 星期幾單字（2026-11-28）：跟 HKT 日期，每秒更新一次（跨午夜自動轉）。 */
     var wdEl = $("tsWday");
-    if (wdEl) wdEl.textContent = ["日","一","二","三","四","五","六"][p.wd];
+    if (wdEl) wdEl.textContent = ["週日","週一","週二","週三","週四","週五","週六"][p.wd];
   }
   buildLedClock();
   tickTsNow();
