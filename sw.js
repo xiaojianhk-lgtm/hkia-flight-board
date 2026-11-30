@@ -1,12 +1,11 @@
 /* HKIA Flight Board PWA service worker */
-var CACHE = "hkia-v255";
+var CACHE = "hkia-v256";
 var ASSETS = [
   "./hkiaflight.html",
   "./t1m.html",
   "./t1m-egg.png",
   "./t1m-egg-mate.png",
   "./manifest-t1m.json",
-  "./watch.html",
   "./nld.html",
   "./manifest.json",
   "./manifest-night.json",
@@ -97,7 +96,7 @@ self.addEventListener("notificationclick", function(e){
         // 已開咗主頁就唔開新窗，但要先跳去通知條 link（帶 ?highlight=）再 focus，
         // 否則舊頁面冇 highlight 參數，撳推送唔會跳去嗰班機（2026-10-21 修）。
         // navigate 唔得（例如未受控嘅舊窗）就跌返去淨 focus。
-        if (c.url.indexOf("hkiaflight.html") !== -1 || c.url.indexOf("watch.html") !== -1 || c.url.indexOf("nld.html") !== -1) {
+        if (c.url.indexOf("hkiaflight.html") !== -1 || c.url.indexOf("nld.html") !== -1) {
           if ("navigate" in c) return c.navigate(url).then(function(){ return c.focus(); }).catch(function(){ return c.focus(); });
           if ("focus" in c) return c.focus();
         }
