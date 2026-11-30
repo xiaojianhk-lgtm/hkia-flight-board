@@ -149,6 +149,42 @@
     }catch(e){}
   }
   function watchCount(){ return Object.keys(watchBays).length; }
+  /* 關注中卡片（2026-11-22，方案 A；2026-11-30 主頁都見到）：
+     有任何關注就喺列表頂顯示卡片；冇關注嗰陣主頁保持乾淨，淨係星掣模式先顯示「暫無關注」＋點關注嘅說明。
+     主頁冇 #watchCard 元素，所以呢個函數喺主頁係 no-op，唔會影響主頁。 */
+  function updateWatchCard(){
+    var card = $("watchCard");
+    if(!card) return;
+    var on = (typeof starOnly !== "undefined" && starOnly);
+    var bays = [];
+    try{ if(typeof watchBays !== "undefined") bays = Object.keys(watchBays); }catch(e){}
+    var flights = [];
+    try{ if(typeof flightWatches !== "undefined") flights = Object.keys(flightWatches); }catch(e){}
+    var hasAny = bays.length || flights.length;
+    if(!hasAny && !on){ card.hidden = true; card.innerHTML = ""; return; }
+    bays.sort();
+    flights.sort(function(a,b){ var fa=(a||"").split("|")[0], fb=(b||"").split("|")[0]; return fa<fb?-1:(fa>fb?1:0); });
+    var html = "<div class='wc-title'>關注中</div>";
+    if(!hasAny){
+      /* T1M 冇 CX479+/W63+ 關注功能，空狀態改教加備註（加備註會自動關注，出現喺星掣列表） */
+      var _isT1M = (typeof window !== "undefined" && window.__T1M_NO_WATCH);
+      html += "<div class='wc-none'>暫無關注</div><div class='wc-none'>" + (_isT1M ? "點擊航班添加備註，即會顯示於此。" : "在搜尋欄輸入 <b>CX479+</b> 關注航班，<b>W63+</b> 關注泊位。") + "</div>";
+    }else{
+      if(bays.length){
+        html += "<div class='wc-row'><span class='wc-lb'>Bay</span>" + bays.map(function(b){
+          return "<span class='wchip'>" + esc(b) + " <button type='button' class='wx' data-disarm-bay='" + esc(b) + "' aria-label='取消關注 " + esc(b) + "'>✕</button></span>";
+        }).join("") + "</div>";
+      }
+      if(flights.length){
+        html += "<div class='wc-row'><span class='wc-lb'>航班</span>" + flights.map(function(k){
+          var fid = (k || "").split("|")[0];
+          return "<span class='wchip'>" + esc(fid) + " <button type='button' class='wx' data-disarm-flight='" + esc(k) + "' aria-label='取消關注 " + esc(fid) + "'>✕</button></span>";
+        }).join("") + "</div>";
+      }
+    }
+    card.innerHTML = html;
+    card.hidden = false;
+  }
   /* bay watch seen key：日期釘死 arm 嗰陣嘅日期，唔跟住而家睇緊邊日郁（舊 watch 冇 .date 就跌返現行 tab 日期） */
   function baySeenKey(it, dateStr){ return (dateStr || "") + "|" + it.typ + "|" + opId(it.f); }
   function bayWatchDate(bay){ return (watchBays[bay] && watchBays[bay].date) || (DB && DB.dates ? DB.dates[dateIdx] : ""); }
