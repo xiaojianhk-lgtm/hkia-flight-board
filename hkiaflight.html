@@ -594,28 +594,33 @@ try{(function(){
     <h3>關於航班資訊</h3>
     <h4>操作</h4>
     <ul>
-      <li>長按航班：加備註（客機）／手動泊位（貨機），存喺呢部機。</li>
-      <li>長按泊位：高亮所有同區泊位（再長按取消，長按另一區轉過去）。</li>
-      <li>連點兩下：跳返時間線。</li>
+      <li>長按航班：可添加備註（客機）或手動泊位（貨機），僅儲存於本機。</li>
+      <li>長按泊位：高亮所有同區泊位（再次長按可取消；長按另一區域可切換）。</li>
+      <li>雙擊：返回時間線。</li>
+    </ul>
+    <h4>時間標記</h4>
+    <ul>
+      <li>到港：<b>A</b> 到閘口 · <b>L</b> 已降落 · <b>E</b> 預計 · <b>S</b> 原定</li>
+      <li>離港：<b>A</b> 已起飛 · <b>E</b> 預計</li>
     </ul>
     <h4>提醒</h4>
     <ul>
-      <li>搜尋欄輸入 <b>W63+</b>：之後有新航班入該泊位，就彈 banner 通知。</li>
-      <li>搜尋欄輸入 <b>CX123+</b>：嗰班機一有泊位，就彈 banner 通知。</li>
-      <li>機場未來 3 小時降雨機率 ≥50% 就彈 banner 通知（Open-Meteo 預報，預設開啟）。</li>
+      <li>在搜尋欄輸入 <b>W63+</b>：當有新航班進入該泊位時，將彈出橫幅通知。</li>
+      <li>在搜尋欄輸入 <b>CX123+</b>：當該航班獲得泊位時，將彈出橫幅通知。</li>
+      <li>機場未來 3 小時降雨機率 ≥50% 時，將彈出橫幅通知（Open-Meteo 預報，預設開啟）。</li>
     </ul>
     <h4>數據</h4>
     <ul>
-      <li>每 15 分鐘自動更新（閒置先會靜靜換）；亦可向下拉手動更新；點擊右上角 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:1em;height:1em;vertical-align:-0.15em;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 圖標。</li>
-      <li>航班資料來自公開渠道；天氣來自 Open-Meteo。</li>
+      <li>每 15 分鐘自動更新（閒置時亦會靜默更新）；亦可向下拉手動更新，或點擊右上角 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:1em;height:1em;vertical-align:-0.15em;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 圖標。</li>
+      <li>航班資料來自公開渠道；天氣資料來自 Open-Meteo。</li>
     </ul>
     <div style="color:var(--muted);font-size:11px;text-align:center;margin:8px 0 4px;">穩定版 v5</div>
     <details style="margin:8px 0; font-size:12px; color:var(--muted);">
       <summary style="cursor:pointer; text-align:center; color:var(--text);">免責聲明</summary>
       <div style="margin-top:8px; line-height:1.6; text-align:left; padding:0 4px;">
-        本站航班資訊整理自公開渠道，係為咗方便同事查閱而整嘅小工具，冇商業用途。<br><br>
-        數據僅供參考，可能有延誤或唔準，唔好作實。<br><br>
-        如果對內容有疑問，或者想本站移除相關資料，歡迎聯繫 xiao.jian@me.com，我會儘快處理。
+        本站航班資訊整理自公開渠道，僅為方便同事查閱而設的小工具，不作商業用途。<br><br>
+        數據僅供參考，可能存在延誤或不準確之處，請勿以此為準。<br><br>
+        如對內容有任何疑問，或希望本站移除相關資料，歡迎聯繫 xiao.jian@me.com，我將盡快處理。
       </div>
     </details>
     <div style="text-align:center; margin:8px 0;">
