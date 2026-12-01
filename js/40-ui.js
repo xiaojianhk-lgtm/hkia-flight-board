@@ -261,6 +261,58 @@
         }
       }
       else if(act === "hide-flight" && it2){ hideFlight(it2.typ, it2.f); render(); }
+      else if(act === "pair-jump" && it2){
+        /* 到開配對連結（2026-12-01，T1M 專頁）：跳去配對航班，開埋佢嘅備註頁 */
+        var pr = null;
+        try{ pr = findPairFlight(it2.typ, it2.f); }catch(e){ pr = null; }
+        if(!pr) return;
+        var pTyp = it2.typ === "arrival" ? "departure" : "arrival";
+        /* 跳轉前先保存而家呢班嘅備註（如果編輯緊） */
+        if(noteEditingKey){
+          cancelNoteOpen();
+          var drow0 = document.querySelector("tr.drow");
+          commitNote(drow0 || null);
+        }
+        /* 配對航班喺邊日：用 getLists 嗰套 effClamped 邏輯（實際日期喺窗口內就用佢，否則用原定嗰日） */
+        var pDay = pr.day, ed = null;
+        try{ ed = effDate(pr.f); }catch(e){}
+        var targetDate = (ed && DB.dates.indexOf(ed) !== -1) ? ed : pDay;
+        var targetIdx = DB.dates.indexOf(targetDate);
+        if(targetIdx === -1) targetIdx = dateIdx;
+        /* 離開星掣模式＋清搜尋，確保配對航班喺列表入面見到 */
+        if(starOnly){
+          starOnly = false;
+          try{ updateStarBtn(); }catch(e){}
+          var mainEl = document.querySelector("main");
+          if(mainEl) mainEl.style.minHeight = "";
+        }
+        if(query){
+          query = "";
+          try{ var qEl = $("q"); if(qEl){ qEl.value = ""; var sw = qEl.closest(".swrap"); if(sw) sw.classList.remove("hasq"); } }catch(e){}
+        }
+        /* 切日期 tab（如果配對航班喺另一日） */
+        if(targetIdx !== dateIdx){
+          dateIdx = targetIdx;
+          var btns = document.querySelectorAll("#datePills button");
+          for(var i=0;i<btns.length;i++) btns[i].classList.toggle("on", i===targetIdx);
+        }
+        expanded = false;
+        /* key 用原定日期（pDay），同 getLists 掃嗰陣記低嘅 _sdate 一致 */
+        detailKey = pDay + "|" + pTyp + "|" + opId(pr.f);
+        noteEditingKey = null;
+        render();
+        /* 跳去配對航班嗰行（置中，避開 sticky header） */
+        var pKey = detailKey;
+        setTimeout(function(){
+          for(var j=0;j<lastItems.length;j++){
+            if(itemKey(lastItems[j]) === pKey){
+              var row = document.querySelector("tr.rw[data-k='"+j+"']");
+              if(row) row.scrollIntoView({block:"center", behavior:"smooth"});
+              break;
+            }
+          }
+        }, 60);
+      }
       return;
     }
 
@@ -369,8 +421,11 @@
         var area = standArea(pressItem.typ, pressItem.f);
         if(area){ hlBay = null; hlArea = (hlArea === area) ? null : area; render(); }
       }else if(pressOnFid){
-        var bay = ((manualStand(pressItem.typ, pressItem.f) || pressItem.f.stand || "") + "").toUpperCase();
-        if(bay && isRealBay(bay)){ hlArea = null; hlBay = (hlBay === bay) ? null : bay; render(); }
+        /* T1M：長按航班編號乜都唔做（2026-12-01，跟後備站刪金底高亮）；主頁照舊金底高亮 */
+        if(!window.__T1M_NO_WATCH){
+          var bay = ((manualStand(pressItem.typ, pressItem.f) || pressItem.f.stand || "") + "").toUpperCase();
+          if(bay && isRealBay(bay)){ hlArea = null; hlBay = (hlBay === bay) ? null : bay; render(); }
+        }
       }else{
         var k = itemKey(pressItem);
         if(!WATCH[k]) WATCH[k] = {};
