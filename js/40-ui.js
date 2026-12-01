@@ -323,7 +323,7 @@
     /* 備註編輯緊：點航班 row 就保存兼關閉，唔使下下撳掣 */
     if(noteEditingKey){
       cancelNoteOpen();
-      commitNote(row);
+      commitNote(row, true);
       return;
     }
     if(window.getSelection && window.getSelection().toString()) return;
