@@ -223,18 +223,6 @@ function fetchDataJson(){
     var shown = ms || f.stand;
     /* L15：stand 係 —／空但 stand_old 存在嗰陣唔紅；L16：高亮 pill 入面唔用紅字（紅落藍／紫底睇唔到） */
     var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
-    /* A 咗／飛咗之後唔紅（2026-12-01 CX581：Worker 而家會將 bay 歷史帶去 payload 俾詳情頁睇，
-       主列表要另外檢查，唔好因為 stand_old 有就紅返。T1M 專用，__T1M_NO_WATCH 閘住，主頁唔郁。
-       到港：ata 有＋唔係 Landed（即係 At gate）先算飛咗；離港：ata（ATD）有即飛咗。Landed 繼續紅。 */
-    if(window.__T1M_NO_WATCH){
-      var arrived = false;
-      if(typ === "arrival"){
-        arrived = !!(f.ata && f.ata !== "—" && !/^landed/i.test(f.status_raw || ""));
-      }else{
-        arrived = !!(f.ata && f.ata !== "—");
-      }
-      if(arrived || f.cancelled) changed = false;
-    }
     var c = standColorCls(shown);
     var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
     /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class。
@@ -522,7 +510,7 @@ function fetchDataJson(){
           var th = (f.est_hist && f.est_hist.length >= 2) ? f.est_hist : [f.eta, f.est];
           h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+"</div>";
         }else{
-          // 到港（主頁＋T1M）：淨係延誤分鐘數（2026-12-01 20:50 用戶睇完實機話時間鏈太長、冇必要，還原；bay 鏈保留）。
+          // 到港（主頁＋T1M）：淨係延誤分鐘數（2026-12-01 20:50 用戶話時間鏈太長、冇必要；2026-12-01 21:21 bay 鏈都刪埋，A 咗之後紀錄留唔住）。
           h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+"</div>";
         }
       }
@@ -534,14 +522,14 @@ function fetchDataJson(){
     }
     /* L15：stand 係 —／空嗰陣唔好話「泊位變動：S35 → —」（bay 唔見咗，唔係轉咗） */
     if(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      // 改動歷史鏈：離港顯示成條鏈（W40 → S23 → S11）；到港 T1M 都顯示成條鏈（2026-12-01），主頁淨舊 → 新，免得太長。
-      var bh = ((typ === "departure" || window.__T1M_NO_WATCH) && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      // 改動歷史鏈：離港顯示成條鏈（W40 → S23 → S11）；到港淨舊 → 新（2026-11-29 決定；2026-12-01 曾經試過到港都加鏈，但 A 咗之後紀錄會消失，用戶 2026-12-01 21:21 叫刪返）。
+      var bh = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+bh.map(function(x){ return esc(x); }).join(" → ")+"</div>";
     }
     /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
     var msD = manualStand(typ, f);
     if(msD && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      var bh2 = ((typ === "departure" || window.__T1M_NO_WATCH) && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      var bh2 = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+bh2.map(function(x){ return esc(x); }).join(" → ")+"）</div>";
     }
     /* 到開配對連結（2026-12-01，T1M 專頁）：備註頁顯示配對航班，撳一下跳去嗰班機；冇配對唔顯示。
