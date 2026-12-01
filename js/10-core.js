@@ -505,14 +505,12 @@ function fetchDataJson(){
         if(dd > 720) dd -= 1440; else if(dd < -720) dd += 1440;
       }
       if(dd !== 0){
-        // 到港都顯示成條鏈（2026-12-01，T1M 專頁：A 咗之後紅色冇咗，但撳開詳情仲睇到紀錄；
-        // 主頁維持淨「延誤 X 分鐘」，用 __T1M_NO_WATCH 閘住）。
-        if(typ === "departure" || window.__T1M_NO_WATCH){
+        if(typ === "departure"){
           // 改動歷史鏈：有就顯示成條鏈（07:50 → 08:15 → 08:45），冇就原定 → 而家。
           var th = (f.est_hist && f.est_hist.length >= 2) ? f.est_hist : [f.eta, f.est];
           h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+"</div>";
         }else{
-          // 到港（主頁）：淨係延誤分鐘數，唔加鏈（免得太長）。
+          // 到港（主頁＋T1M）：淨係延誤分鐘數（2026-12-01 20:50 用戶睇完實機話時間鏈太長、冇必要，還原；bay 鏈保留）。
           h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+"</div>";
         }
       }
