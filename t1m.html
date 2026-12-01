@@ -332,8 +332,10 @@ try{
   .sthl.stW{background:var(--stW);}
   .sthl.stR{background:var(--dim);}
   .sthl.stX{background:#b8860b;}
-  /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay，唔分區 */
-  .sthb{border-radius:4px; padding:1px 7px; background:#ffb300; color:#111; font-weight:700; white-space:nowrap;}
+  /* 長按航班編號金底高亮已刪除（2026-12-01，跟後備站；T1M 專頁） */
+  /* 到開配對（2026-12-01，T1M 專頁）：備註頁配對連結，青綠色；.pairdate 係跨午夜日期標籤 */
+  .pairdate{font-size:10px; color:var(--muted); font-weight:400; margin-left:3px;}
+  .pairlink{color:var(--accent2); font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
   td.time{font-weight:600; overflow:visible;}
   .tchg{color:var(--red); font-weight:700;}
   .tmark.tchg{color:var(--red);}
@@ -376,6 +378,12 @@ try{
   [data-theme="dark"] .tmark.inspk{color:var(--red);}
   [data-theme="dark"] .tmark.tchg{color:var(--red);}
   [data-theme="dark"] .tsta .tmark{color:var(--dim);}
+  /* 備註頁配對連結（2026-12-01，T1M 專頁）：時間標記（E/A/S）同連結一樣青綠色，opacity:1 先同連結完全一樣色 */
+  .pairlink .tmark{color:var(--accent2); opacity:1;}
+  .pairlink .tchg{color:var(--accent2);}
+  .pairlink .tsta{color:var(--accent2);}
+  .pairlink .tsta .tmark{color:var(--accent2); opacity:1;}
+  .pairlink .tmark.tchg{color:var(--accent2); opacity:1;}
   /* 備註高亮 C 方案（2026-11-22，暖金）：底色減淡＋暖金、唔要兩頭金條（太硬）、★ 換成備註圖示 */
   tr.rw.noted td{background:rgba(180,140,40,.10);}
   [data-theme="light"] tr.rw.noted td{background:rgba(180,140,40,.10);}
