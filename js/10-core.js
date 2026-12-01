@@ -230,9 +230,9 @@ function fetchDataJson(){
     if(hlBay && !window.__T1M_NO_WATCH && isRealBay(shown) && (shown + "").toUpperCase() === hlBay) return "<span class='sthb'>"+esc(shown)+"</span>";
     if(!c) return inner;
     if(hlArea && standArea(typ, f) === hlArea) return "<span class='sthl "+c+"'>"+esc(shown)+"</span>";
-    /* T1M 專用（2026-12-02）：純數字 bay 用灰色，同 S 時間一樣；轉 bay 紅字優先 */
+    /* 純數字 bay 用灰色，同 S 時間一樣（2026-12-02）；轉 bay 紅字優先 */
     var isNumBay = /^\d+$/.test((shown || "").trim());
-    var numCls = (window.__T1M_AIRLINES && isNumBay && !changed) ? " stnum" : "";
+    var numCls = (isNumBay && !changed) ? " stnum" : "";
     return "<span class='st "+c+numCls+"'>"+inner+"</span>";
   }
 
