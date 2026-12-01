@@ -521,6 +521,36 @@
   document.addEventListener("touchend", function(){ hId = null; }, {passive:true});
   document.addEventListener("touchcancel", function(){ hId = null; }, {passive:true});
 
+  /* 備註編輯器開住嗰陣，滑動屏幕即保存兼關閉（同點一下一樣）：淨 T1M（2026-12-01；後備站 2026-11-30 已有，主頁未加）
+     淨係認垂直碌屏（|dy|>12 且 |dy|>|dx|），橫向滑動係巡視標記唔關；
+     喺詳情行入面開始嘅觸摸唔計（打字／郁游標唔關）；鍵盤彈出嗰陣程式式捲動唔會觸發（冇 touchmove） */
+  if(window.__T1M_NO_WATCH){
+    var noteScrollId = null, noteScrollSX = 0, noteScrollSY = 0;
+    document.addEventListener("touchstart", function(e){
+      if(e.touches.length !== 1){ noteScrollId = null; return; }
+      var t = e.touches[0];
+      noteScrollId = t.identifier; noteScrollSX = t.clientX; noteScrollSY = t.clientY;
+    }, {passive:true});
+    document.addEventListener("touchmove", function(e){
+      if(noteScrollId === null || !noteEditingKey) return;
+      if(e.touches.length > 1){ noteScrollId = null; return; }
+      var t = null;
+      for(var i = 0; i < e.touches.length; i++) if(e.touches[i].identifier === noteScrollId) t = e.touches[i];
+      if(!t) return;
+      /* 喺備註編輯器（詳情行）入面開始嘅觸摸唔計 */
+      if(e.target && e.target.closest && e.target.closest(".drow")) return;
+      var dx = t.clientX - noteScrollSX, dy = t.clientY - noteScrollSY;
+      if(Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)){
+        noteScrollId = null;
+        cancelNoteOpen();
+        var drow = document.querySelector("tr.drow");
+        commitNote(drow || null, true);
+      }
+    }, {passive:true});
+    document.addEventListener("touchend", function(){ noteScrollId = null; }, {passive:true});
+    document.addEventListener("touchcancel", function(){ noteScrollId = null; }, {passive:true});
+  }
+
   /* 下拉更新：在頂部向下拉，鬆手更新數據＋跳返時間線 */
   var ptrEl = $("ptr"), ptrSpin = ptrEl && ptrEl.querySelector(".ptrspin"), ptrLabel = ptrEl && ptrEl.querySelector(".ptrlabel");
   var pId = null, pSX = 0, pSY = 0, pPull = 0, pActive = false, pRefreshing = false, ptrAteTap = false;
