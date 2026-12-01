@@ -225,8 +225,9 @@ function fetchDataJson(){
     var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
     var c = standColorCls(shown);
     var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
-    /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class */
-    if(hlBay && isRealBay(shown) && (shown + "").toUpperCase() === hlBay) return "<span class='sthb'>"+esc(shown)+"</span>";
+    /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class。
+       T1M 唔做（2026-12-01，跟後備站刪金底高亮；主頁照舊） */
+    if(hlBay && !window.__T1M_NO_WATCH && isRealBay(shown) && (shown + "").toUpperCase() === hlBay) return "<span class='sthb'>"+esc(shown)+"</span>";
     if(!c) return inner;
     if(hlArea && standArea(typ, f) === hlArea) return "<span class='sthl "+c+"'>"+esc(shown)+"</span>";
     return "<span class='st "+c+"'>"+inner+"</span>";
@@ -412,6 +413,59 @@ function fetchDataJson(){
 
   function itemKey(it){ return watchKey(it.typ, it.f); }
 
+  /* 到開配對（2026-11-30，後備站；2026-12-01 同步去 T1M 專頁，主頁唔用）：
+     到港 -> 同 bay、之後最近一班離港；離港 -> 同 bay、之前最近一班到港。
+     狀態唔篩（A／L／E／S 都計，最主要係之前／之後最近）；取消咗嘅唔配。
+     用絕對時間比較，跨午夜照配對（例：7C6013 11-29 23:50 到 R16，7C6014 11-30 00:35 由 R16 走）。 */
+  function flightAbsMs(f, dayBucket){
+    var d = null;
+    try{ d = effDate(f); }catch(e){}
+    if(!d) d = f._sdate || dayBucket;
+    var t = eff(f);
+    if(!d || !t || t === "—") return null;
+    var ms = Date.parse(d + "T" + t + ":00+08:00");
+    return isNaN(ms) ? null : ms;
+  }
+  function findPairFlight(typ, f, dayBucket){
+    var bay = ((manualStand(typ, f) || f.stand || "") + "").toUpperCase();
+    if(!bay || !isRealBay(bay)) return null;
+    var t0 = flightAbsMs(f, dayBucket);
+    if(t0 === null) return null;
+    var otherTyp = typ === "arrival" ? "departure" : "arrival";
+    var best = null, bestMs = null, bestDay = null;
+    var days = (DB && DB.days) || {};
+    Object.keys(days).forEach(function(dd){
+      var list = (days[dd] && days[dd][otherTyp]) || [];
+      for(var i=0;i<list.length;i++){
+        var g = list[i];
+        var gb = ((manualStand(otherTyp, g) || g.stand || "") + "").toUpperCase();
+        if(!gb || gb !== bay) continue;
+        /* 取消咗嘅航班唔配（唔係真係飛） */
+        if(g.cancelled) continue;
+        /* 到港唔使有 ata，A／L／E／S 都計，最主要係之前最近嗰班；
+           有效時間由 flightAbsMs 把關（冇時間／冇 bay 嘅自動剔走） */
+        var gm = flightAbsMs(g, dd);
+        if(gm === null) continue;
+        if(typ === "arrival"){
+          if(gm >= t0 && (bestMs === null || gm < bestMs)){ best = g; bestMs = gm; bestDay = dd; }
+        }else{
+          if(gm <= t0 && (bestMs === null || gm > bestMs)){ best = g; bestMs = gm; bestDay = dd; }
+        }
+      }
+    });
+    return best ? {f: best, day: bestDay} : null;
+  }
+  /* 配對航班同原航班唔同日（跨午夜）：顯示配對航班嘅日期 MM/DD */
+  function pairDateTag(origF, pairF){
+    var d1 = null, d2 = null;
+    try{ d1 = effDate(origF) || origF._sdate; }catch(e){}
+    try{ d2 = effDate(pairF) || pairF._sdate; }catch(e){}
+    if(!d1 || !d2 || d1 === d2) return "";
+    var p = d2.split("-");
+    if(p.length !== 3) return "";
+    return "<span class='pairdate'>"+esc(p[1])+"/"+esc(p[2])+"</span>";
+  }
+
   function detailInner(typ, f){
     var h = "";
     if(f.cancelled) h += "<div><button class='nbtn' data-act='hide-flight' style='padding:6px 12px;font-size:13px;border-color:var(--red);color:var(--red);'>已取消</button></div>";
@@ -477,6 +531,19 @@ function fetchDataJson(){
     if(msD && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
       var bh2 = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+bh2.map(function(x){ return esc(x); }).join(" → ")+"）</div>";
+    }
+    /* 到開配對連結（2026-12-01，T1M 專頁）：備註頁顯示配對航班，撳一下跳去嗰班機；冇配對唔顯示。
+       主頁唔顯示（跟後備站同步去 T1M 嘅安排，主頁要另外開口先加） */
+    if(window.__T1M_NO_WATCH){
+      try{
+        var pr0 = findPairFlight(typ, f);
+        if(pr0){
+          var pTyp0 = typ === "arrival" ? "departure" : "arrival";
+          var pTime0 = pTyp0 === "arrival" ? arrTimeHtml(pr0.f) : depTimeHtml(pr0.f);
+          var pBay0 = (manualStand(pTyp0, pr0.f) || pr0.f.stand || "—");
+          h += "<div><span>到開配對：</span><a class='pairlink' data-act='pair-jump'>"+esc(opId(pr0.f))+" · "+pTime0+" · "+esc(pBay0)+" ›</a>"+pairDateTag(f, pr0.f)+"</div>";
+        }
+      }catch(e){}
     }
     // FR24 用嘅 flight id：去空格＋去數字前導零（CX091→cx91）
     var frId = opId(f).toLowerCase().replace(/^([a-z]+)0+(\d)/, "$1$2");
