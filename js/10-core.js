@@ -505,12 +505,14 @@ function fetchDataJson(){
         if(dd > 720) dd -= 1440; else if(dd < -720) dd += 1440;
       }
       if(dd !== 0){
-        if(typ === "departure"){
+        // 到港都顯示成條鏈（2026-12-01，T1M 專頁：A 咗之後紅色冇咗，但撳開詳情仲睇到紀錄；
+        // 主頁維持淨「延誤 X 分鐘」，用 __T1M_NO_WATCH 閘住）。
+        if(typ === "departure" || window.__T1M_NO_WATCH){
           // 改動歷史鏈：有就顯示成條鏈（07:50 → 08:15 → 08:45），冇就原定 → 而家。
           var th = (f.est_hist && f.est_hist.length >= 2) ? f.est_hist : [f.eta, f.est];
           h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+"</div>";
         }else{
-          // 到港：淨係延誤分鐘數，唔加鏈（免得太長）。
+          // 到港（主頁）：淨係延誤分鐘數，唔加鏈（免得太長）。
           h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+"</div>";
         }
       }
@@ -522,14 +524,14 @@ function fetchDataJson(){
     }
     /* L15：stand 係 —／空嗰陣唔好話「泊位變動：S35 → —」（bay 唔見咗，唔係轉咗） */
     if(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      // 改動歷史鏈：淨離港先顯示成條鏈（W40 → S23 → S11）；到港淨舊 → 新，免得太長。
-      var bh = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      // 改動歷史鏈：離港顯示成條鏈（W40 → S23 → S11）；到港 T1M 都顯示成條鏈（2026-12-01），主頁淨舊 → 新，免得太長。
+      var bh = ((typ === "departure" || window.__T1M_NO_WATCH) && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+bh.map(function(x){ return esc(x); }).join(" → ")+"</div>";
     }
     /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
     var msD = manualStand(typ, f);
     if(msD && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
-      var bh2 = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
+      var bh2 = ((typ === "departure" || window.__T1M_NO_WATCH) && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
       h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+bh2.map(function(x){ return esc(x); }).join(" → ")+"）</div>";
     }
     /* 到開配對連結（2026-12-01，T1M 專頁）：備註頁顯示配對航班，撳一下跳去嗰班機；冇配對唔顯示。
