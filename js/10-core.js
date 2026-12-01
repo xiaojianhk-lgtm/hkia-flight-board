@@ -223,6 +223,18 @@ function fetchDataJson(){
     var shown = ms || f.stand;
     /* L15：stand 係 —／空但 stand_old 存在嗰陣唔紅；L16：高亮 pill 入面唔用紅字（紅落藍／紫底睇唔到） */
     var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
+    /* A 咗／飛咗之後唔紅（2026-12-01 CX581：Worker 而家會將 bay 歷史帶去 payload 俾詳情頁睇，
+       主列表要另外檢查，唔好因為 stand_old 有就紅返。T1M 專用，__T1M_NO_WATCH 閘住，主頁唔郁。
+       到港：ata 有＋唔係 Landed（即係 At gate）先算飛咗；離港：ata（ATD）有即飛咗。Landed 繼續紅。 */
+    if(window.__T1M_NO_WATCH){
+      var arrived = false;
+      if(typ === "arrival"){
+        arrived = !!(f.ata && f.ata !== "—" && !/^landed/i.test(f.status_raw || ""));
+      }else{
+        arrived = !!(f.ata && f.ata !== "—");
+      }
+      if(arrived || f.cancelled) changed = false;
+    }
     var c = standColorCls(shown);
     var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
     /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class。
