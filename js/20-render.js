@@ -137,7 +137,7 @@
   /* 保存備註／手動泊位。srcEl（可選）：觸發保存嗰個元素（保存掣／輸入框／航班行）。
      同一班機有兩行（延誤跨日）嗰陣會有兩個輸入框（id 重複），唔可以直接用
      getElementById 攞第一個——要讀返觸發嗰行詳情入面嗰個，否則打咗嘅字會唔見。 */
-  function commitNote(srcEl){
+  function commitNote(srcEl, animate){
     var ni = null, si = null, k = noteEditingKey;
     noteEditingKey = null;
     var wrap = null;
@@ -166,6 +166,23 @@
       /* 備註 ↔ 關注聯動：新加備註自動關注；刪備註嗰陣若果關注係自動加嘅就一齊取消 */
       if(hasNoteNow && !hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, true);
       else if(!hasNoteNow && hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, false);
+    }
+    /* 收起畫（B 方案，2026-12-01）：面板會關閉嗰陣先做 250ms 收起，否則即刻 render */
+    if(animate && detailKey === null){
+      var drow = document.querySelector("tr.drow");
+      if(drow){
+        var dd = drow.querySelector(".ddetail");
+        if(dd){
+          dd.style.maxHeight = dd.scrollHeight + "px";
+          void dd.offsetHeight;
+          drow.classList.add("closing");
+          dd.style.maxHeight = "0px";
+        } else {
+          drow.classList.add("closing");
+        }
+        setTimeout(function(){ render(); }, 260);
+        return;
+      }
     }
     render();
   }
