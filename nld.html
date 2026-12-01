@@ -542,7 +542,7 @@ try{(function(){
 <script>
 /* 通宵模式：過濾 23:00-06:00 HAS 貨機，注入 Menzies bay */
 (function(){
-  var HAS_CARGO = ["CX","LD","QY","3V","C6","D4","MS","CK","AK","Z2","GH"];
+  var HAS_CARGO = ["CX","LD","3V","C6","D4","MS","CK","AK","Z2","GH"];
   var MCS4 = {CX:1, LD:1, AK:1, QY:1};
   // 貨機 bay 經 Worker 攞（2026-10-23）：同主頁 data.json 同款做法，推完即刻新鮮，
   // 唔使等 Pages build＋CDN 10 分鐘 cache；Worker 攞唔到先跌返去 Pages 相對路徑。
