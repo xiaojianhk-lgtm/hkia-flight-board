@@ -47,8 +47,16 @@ def _load_coords():
         return {}
 AIRPORT_COORDS = _load_coords()
 
+# 實測平均飛行時間對照表（2026-12-01，FR24 最近航班實際平均，空中時間，分鐘；查唔到就用下面距離公式）。
+# 固定航點嚟香港時間好穩定，唔使跟班表轉季更新。BKI／OKA／FUK 原值係班表 block 時間，減 30 分鐘滑行轉做空中時間。
+AVG_DUR_MIN = {"TPE": 80, "ICN": 220, "BKK": 130, "PVG": 125, "NRT": 295, "KIX": 245, "MNL": 100, "SIN": 210, "PEK": 180, "FUK": 215, "KUL": 215, "KHH": 65, "HND": 270, "SYD": 520, "HGH": 120, "HAN": 85, "SHA": 130, "BKI": 155, "LAX": 925, "LHR": 690, "SGN": 125, "MEL": 520, "DOH": 425, "CTU": 120, "NGO": 225, "DWC": 430, "DEL": 255, "CGK": 260, "YVR": 785, "PKX": 175, "SFO": 895, "RMQ": 80, "DAD": 85, "OKA": 155, "PUS": 220, "JFK": 910, "CKG": 100, "CRK": 100, "CTS": 315, "LUX": 645}
+
 def rough_duration(iata: str) -> str:
-    """由大圓距離估算飛行時間（大致），如 '10h25m'；無座標回 ''。"""
+    """實測平均飛行時間（對照表有就用佢，否則由大圓距離估算），如 '10h25m'；無座標回 ''。"""
+    t = AVG_DUR_MIN.get(iata or "")
+    if t:
+        h, m = divmod(t, 60)
+        return f"{h}h{m:02d}m" if m else f"{h}h"
     c = AIRPORT_COORDS.get(iata or "")
     if not c:
         return ""
