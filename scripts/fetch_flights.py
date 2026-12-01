@@ -56,8 +56,11 @@ def rough_duration(iata: str) -> str:
     la2, lo2 = math.radians(c[0]), math.radians(c[1])
     a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
     km = 12742 * math.asin(math.sqrt(a))
-    speed = 750 if km < 1500 else 850  # km/h，短途慢啲
-    buf = 15 if km < 1000 else (25 if km < 3000 else 0)
+    # 2026-12-01 校準（CX453 ICN 計出 2h50m，實際 ~3h35m）：舊公式巡航速度＋細緩衝低估 block time。
+    # 新公式用較低有效速度（計埋爬升／下降／航路比直線長）＋50 分鐘固定開銷（滑行＋程序），貼近真實；
+    # 超長途速度再提高（巡航佔比高、航路較直），否則 LAX 等會高估成 2 小時。
+    speed = 720 if km < 1500 else (800 if km <= 6000 else (860 if km <= 10000 else 950))
+    buf = 50
     mins = round(km / speed * 60 + buf)
     mins = round(mins / 5) * 5  # 取至 5 分鐘，大致就得
     h, m = divmod(mins, 60)
