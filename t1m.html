@@ -764,6 +764,20 @@ window.__T1M_DATA_URL = "https://hkia-backup-data.xiaojian-hk.workers.dev/data.j
 <script src="js/20-render.js"></script>
 <script src="js/30-watch.js"></script>
 <script src="js/40-ui.js"></script>
+<script>
+/* T1M 名單（2026-12-02）：由 KV 攞（用戶自己喺管理頁剔），攞唔到就用上面寫死嗰張做後備；主頁唔行呢段 */
+(function(){
+  try{
+    fetch("https://hkia-cargo-bays.xiaojian-hk.workers.dev/airlines.json", {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d || !d.t1m || !Array.isArray(d.t1m) || !d.t1m.length) return;
+        window.T1M_AIRLINES = d.t1m;
+        if(typeof DB !== "undefined" && DB && typeof render === "function"){ try{ render(); }catch(e){} }
+      }).catch(function(){});
+  }catch(e){}
+})();
+</script>
   <script>
   if("serviceWorker" in navigator){
     window.addEventListener("load", function(){
