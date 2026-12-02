@@ -106,6 +106,21 @@ function fetchDataJson(){
 
   var HAS_PAX_CODES = ["CX","PX","JX","KE","JL","QR","FJ","BI","LH","LX","DL","UO","AK","FD","Z2","QZ","GK","9G","7C"];
   var HAS_CARGO_CODES = ["CX","LD","3V","C6","D4","MS","CK","AK","Z2","GH"];
+  /* 航空公司名單（2026-12-02）：由 KV 攞（用戶自己喺管理頁剔），攞唔到／KV 空就用上面寫死嗰張做後備 */
+  var AIRLINES_URL = "https://hkia-cargo-bays.xiaojian-hk.workers.dev/airlines.json";
+  function loadAirlineLists(){
+    if(T1M_AIRLINES) return; /* T1M 用自己嗰張單（t1m.html 另外攞），唔使攞客／貨嗰兩張 */
+    try{
+      fetch(AIRLINES_URL, {cache:"no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+        if(!d) return;
+        var changed = false;
+        if(d.pax && Array.isArray(d.pax) && d.pax.length){ HAS_PAX_CODES = d.pax; changed = true; }
+        if(d.cargo && Array.isArray(d.cargo) && d.cargo.length){ HAS_CARGO_CODES = d.cargo; changed = true; }
+        if(changed && typeof DB !== "undefined" && DB && typeof render === "function"){ try{ render(); }catch(e){} }
+      }).catch(function(){});
+    }catch(e){}
+  }
+  loadAirlineLists();
   var LCC_HIDE = ["UO","Z2","QZ","AK","FD"];
   function isHasFlight(f){
     var code = opId(f).replace(/\s/g,"").substring(0,2).toUpperCase();
