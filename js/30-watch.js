@@ -3,14 +3,9 @@
   var q = $("q");
   if(q) q.addEventListener("input", function(){
     var v = q.value.trim();
-    /* 暗號入夜班頁／開機尾號匯入：主頁保留，T1M 唔要（打咩都係正常搜尋） */
+    /* 暗號開機尾號匯入：主頁保留，T1M 唔要（打咩都係正常搜尋）
+       （2026-12-02：Cargo3577 跳 nld 已刪除——nld 頁已刪，貨機 Bay 改去後備站 Cargo3577 解鎖） */
     if(!window.__T1M_NO_WATCH){
-      if(v === "Cargo3577"){
-        q.value = ""; query = "";
-        $("qclear").parentElement.classList.remove("hasq");
-        location.href = "nld.html";
-        return;
-      }
       /* 暗號開機尾號匯入（v225，本地專用；其他頁會由 regOpenImport 提示只限主頁） */
       if(v === "Callsign3577"){
         q.value = ""; query = "";
