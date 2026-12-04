@@ -89,6 +89,18 @@ function fetchDataJson(){
   function standArea(typ, f){
     var s = ((manualStand(typ, f) || f.stand || "").trim().toUpperCase());
     if(!s || s === "—") return "";
+    /* T1M 專用（2026-12-04）：遠機位細分組——D3／D2／W1／S1／N1 各自一隻色；L/R 尾唔計 */
+    if(window.__T1M_AIRLINES){
+      var m = s.replace(/[LR]$/, "").match(/^([A-Z]+)(\d+)$/);
+      if(m){
+        var n = parseInt(m[2], 10);
+        if(m[1] === "D" && n >= 300 && n < 400) return "D3";
+        if(m[1] === "D" && n >= 200 && n < 300) return "D2";
+        if(m[1] === "W" && n >= 100 && n < 200) return "W1";
+        if(m[1] === "S" && n >= 100 && n < 200) return "S1";
+        if(m[1] === "N" && n >= 100 && n < 200) return "N1";
+      }
+    }
     var c = s.charAt(0);
     if(c === "S" || c === "N" || c === "W") return c;
     if(c === "R" || /^\d+$/.test(s)) return "R";
@@ -222,6 +234,18 @@ function fetchDataJson(){
   function isRealBay(s){ return !!s && s !== "—"; }
   function standColorCls(s){
     s = (s || "").trim();
+    /* T1M 專用（2026-12-04）：同 standArea 嘅細分組對應嘅 pill class */
+    if(window.__T1M_AIRLINES){
+      var m2 = s.toUpperCase().replace(/[LR]$/, "").match(/^([A-Z]+)(\d+)$/);
+      if(m2){
+        var n2 = parseInt(m2[2], 10);
+        if(m2[1] === "D" && n2 >= 300 && n2 < 400) return "stD3";
+        if(m2[1] === "D" && n2 >= 200 && n2 < 300) return "stD2";
+        if(m2[1] === "W" && n2 >= 100 && n2 < 200) return "stW1";
+        if(m2[1] === "S" && n2 >= 100 && n2 < 200) return "stS1";
+        if(m2[1] === "N" && n2 >= 100 && n2 < 200) return "stN1";
+      }
+    }
     var c = s.charAt(0).toUpperCase();
     if(c === "S") return "stS";
     if(c === "N") return "stN";
