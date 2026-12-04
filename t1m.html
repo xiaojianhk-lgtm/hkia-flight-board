@@ -136,6 +136,10 @@ try{
   /* ---------- sticky 頂部 ---------- */
   .stickybar{
     position:-webkit-sticky; position:sticky; top:0; z-index:10;
+    /* 2026-12-04：獨立 compositing layer——iOS 鍵盤彈出改 viewport 嗰陣，
+       backdrop-filter + sticky 會甩咗，成條欄跟住內容碌走；呢行零視覺改變。
+       同後備站 build 20261204-1921 同一個修法。 */
+    transform:translateZ(0);
     background:rgba(11,28,44,.85);
     -webkit-backdrop-filter:blur(14px) saturate(1.3);
     backdrop-filter:blur(14px) saturate(1.3);
