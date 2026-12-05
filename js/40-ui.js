@@ -989,8 +989,9 @@
           render();
           if(keepEx){ expanded = true; render(); }
           checkBayWatch(); checkRainWatch(); checkFlightWatch(); flushAlerts();
-          /* 展開／搜尋緊就還原舊位，否則停返時間線上 8 班 */
-          if(keepEx || query){ if(sy) window.scrollTo(0, sy); }
+          /* 2026-12-05：T1M 更新嗰陣留喺原位，唔拉返時間線（後備站同步）；主頁維持原樣 */
+          if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }
+          else if(keepEx || query){ if(sy) window.scrollTo(0, sy); }
           else scrollToEightAbove();
         }
       })
