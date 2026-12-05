@@ -861,8 +861,9 @@
     })
     .catch(function(e){
       // 主站攞唔到 data.json：試下後備站（淨試一次，唔 loop）
+      // T1M 唔跳：跳過去係另一個 origin，t1m-auth 唔見咗會彈密碼；而且 T1M 數據本身就係嚟自後備站 Worker，跳過去都攞唔到，淨係顯示重試掣
       var BACKUP = "https://hkia-flight-board.pages.dev";
-      if(location.origin !== BACKUP && !sessionStorage.getItem("bk-tried")){
+      if(location.origin !== BACKUP && !sessionStorage.getItem("bk-tried") && !window.__T1M_AIRLINES){
         sessionStorage.setItem("bk-tried", "1");
         // 後備站對應路徑：hkiaflight.html / nld.html / watch.html
         var page = location.pathname.split("/").pop() || "hkiaflight.html";
