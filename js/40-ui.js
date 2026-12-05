@@ -860,17 +860,8 @@
       checkRainWatch(); flushAlerts();
     })
     .catch(function(e){
-      // 主站攞唔到 data.json：試下後備站（淨試一次，唔 loop）
-      // T1M 唔跳：跳過去係另一個 origin，t1m-auth 唔見咗會彈密碼；而且 T1M 數據本身就係嚟自後備站 Worker，跳過去都攞唔到，淨係顯示重試掣
-      var BACKUP = "https://hkia-flight-board.pages.dev";
-      if(location.origin !== BACKUP && !sessionStorage.getItem("bk-tried") && !window.__T1M_AIRLINES){
-        sessionStorage.setItem("bk-tried", "1");
-        // 後備站對應路徑：hkiaflight.html / nld.html / watch.html
-        var page = location.pathname.split("/").pop() || "hkiaflight.html";
-        location.href = BACKUP + "/" + page + location.search + location.hash;
-        return;
-      }
-      /* H2：加「撳一下重試」掣，撳一下再跑 bootLoad，唔使 reload 成頁（已試過跳後備站／已喺後備站先見到呢個掣） */
+      // 數據載入失敗就留喺本站，唔跳去後備站：跳過去係另一個 origin，登入記錄（t1m-auth／hkia-auth-v3）唔見咗會彈密碼；而且後備站嗰邊用同一條數據鏈，跳過去都攞唔到
+      /* H2：加「撳一下重試」掣，撳一下再跑 bootLoad，唔使 reload 成頁 */
       $("rows").innerHTML = "<tr><td colspan='6' style='text-align:center;color:var(--red);padding:24px;'>載入失敗："+esc(e.message)+"<br><button id='retryLoadBtn' class='nbtn' style='margin-top:12px;padding:8px 16px;font-size:14px;'>撳一下重試</button></td></tr>";
       var rb = $("retryLoadBtn");
       if(rb) rb.addEventListener("click", function(){ bootLoad(); });
