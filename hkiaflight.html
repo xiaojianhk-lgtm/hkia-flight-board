@@ -119,16 +119,33 @@
     }
     var serverAuth = null;
     var authFetchFailed = false;
+    var authLoading = true;
     var gateGoBtn = document.getElementById("gateGo");
     if(gateGoBtn) gateGoBtn.disabled = true; /* B1: 等密碼 list 載入完成先俾撳，防 race condition */
     fetch("https://xiaojian-visit-log.xiaojian-hk.workers.dev/api/auth-public", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(a){
       serverAuth = a;
+      authLoading = false;
       if(gateGoBtn) gateGoBtn.disabled = false;
     }).catch(function(){
       authFetchFailed = true; /* B2: 記低係網絡失敗，唔係密碼錯 */
+      authLoading = false;
       if(gateGoBtn) gateGoBtn.disabled = false;
     });
+    /* B3 (2026-12-06)：上面個 fetch 冇 timeout，網絡慢／Worker 冷啟動嗰陣掣會一直死，撳極都冇反應。
+       5 秒未返就當失敗，放開個掣（之後 fetch 返嚟 serverAuth 照樣會更新，下次撳就用到）。 */
+    setTimeout(function(){
+      if(authLoading){
+        authFetchFailed = true;
+        authLoading = false;
+        if(gateGoBtn) gateGoBtn.disabled = false;
+      }
+    }, 5000);
     function go(){
+      /* B3：Enter 鍵繞過 disabled 掣，list 未載入嗰陣撳 Enter 會誤報「密碼錯誤」兼清走密碼；載入中嗰陣淨係提示，唔清密碼 */
+      if(!serverAuth && authLoading){
+        err.textContent = "載入中，請稍候再試";
+        return;
+      }
       err.textContent = "";
       sha256(pw.value.trim()).then(function(h){
         var ok = false;
@@ -541,6 +558,7 @@ try{
   #gate input:focus{outline:none; border-color:var(--accent2);}
   #gate button{font-size:16px; padding:12px 28px; border:0; border-radius:12px; width:100%;
     background:var(--accent2); color:#fff; font-weight:700; cursor:pointer; margin-top:4px;}
+  #gate button:disabled{opacity:.45; cursor:default;} /* B3 (2026-12-06)：載入中嗰陣掣係死嘅，要睇得出，唔好似以前咁同正常一樣 */
   #gate .gerr{color:var(--red); font-size:13px; min-height:18px; text-align:center;}
 </style>
 <script data-goatcounter="https://xiaojian.goatcounter.com/count"
