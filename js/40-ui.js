@@ -676,6 +676,14 @@
             flushAlerts();
           }else{
             checkBayWatch(); checkFlightWatch(); flushAlerts();
+            /* 2026-12-07：手動更新後重畫個表——之前淨換 DB 唔畫，個表仲係舊數據（CX654／CX589 E 變唔到 L，撳第二下先變）；
+               跟返 checkFlightUpdate 嗰套 guard：開緊詳情／打緊備註／搜尋緊／overlay 開緊嗰陣唔畫，唔打斷用戶；
+               畫完留返原位，唔跳返時間線 */
+            if(!detailKey && !noteEditingKey && document.activeElement !== q && !overlay.classList.contains("open")){
+              var sy = window.scrollY;
+              render();
+              if(sy) window.scrollTo(0, sy);
+            }
           }
           done("updated");
         }else{
