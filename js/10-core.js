@@ -2,9 +2,24 @@
 /* 數據源：2026-10-21 起主源改經自己嘅 Worker 轉發（Worker 即場攞 GitHub 最新版＋no-store，
    避開 GitHub CDN／用戶端中間 cache 派舊貨 — 試過用戶部機困喺舊數據 15 分鐘）；
    直讀 GitHub raw 留做後備。2026-10-20 前係經 Pages、之後直讀 raw。 */
+/* 2026-12-07 Domain lock（防抄襲）：授權域名清單——淨係呢啲域名先行得。
+   要加／減域名，改下面呢個 list 再重新部署。主頁＋T1M 共用呢個檔，一改兩邊齊；
+   後備站嗰邊另外有自己一份。同事嗰個域名已經喺 list 入面。 */
+var ALLOWED_HOSTS = ["xiaojian.app", "xiaojianhk-lgtm.github.io", "hkiaflight.pages.dev", "hkia-flight-board.pages.dev", "redesign.kimhkg.pages.dev"];
+var __HOST_OK = (function(){ try { return ALLOWED_HOSTS.indexOf(location.hostname) !== -1; } catch(e){ return false; } })();
+/* 暗記：呢個字串係呢塊板獨有嘅標記 */
+var __BOARD_FP = "hkia-b252265f5066";
+if (!__HOST_OK) {
+  (function(){
+    var msg = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1220;color:#e6edf3;font-family:sans-serif;text-align:center;padding:24px;box-sizing:border-box;"><div><div style="font-size:20px;font-weight:700;margin-bottom:8px;">此頁面未獲授權使用</div><div style="font-size:14px;color:#8fa8bd;">This page is not authorized to run here.</div></div></div>';
+    function show(){ try { document.body.innerHTML = msg; } catch(e){} }
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", show); } else { show(); }
+  })();
+}
 var DATA_URL = "https://raw.githubusercontent.com/xiaojianhk-lgtm/hkia-flight-board/main/data.json";
 var DATA_URL_W = "https://hkia-push.xiaojian-hk.workers.dev/data.json";
 function fetchDataJson(){
+  if (!__HOST_OK) return Promise.reject(new Error("unauthorized host"));
   /* T1M 專頁：t1m.html 設咗 window.__T1M_DATA_URL（後備站 Worker，即場打機管局 API），
      主頁唔設呢個 flag，行返原路，行為零變動 */
   var primary = (typeof window !== "undefined" && window.__T1M_DATA_URL) ? window.__T1M_DATA_URL : DATA_URL_W;
