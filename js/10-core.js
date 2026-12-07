@@ -204,9 +204,12 @@ function fetchDataJson(){
   function checkStale(genAt){
     var el = $("staleWarn"); if(!el) return;
     var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(genAt || "");
-    if(!m){ el.hidden = true; return; }
+    var hts = $("headTs");
+    if(!m){ el.hidden = true; if(hts) hts.classList.remove("stale"); return; }
     var gen = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4]-8, +m[5])); /* generated_at 係 HKT */
     var ageMin = (Date.now() - gen.getTime()) / 60000;
+    /* 2026-12-07：數據更新時間過舊（≥12 分鐘）紅色閃爍（淨 T1M，主頁唔郁） */
+    if(hts){ if(T1M_AIRLINES && ageMin >= 12){ hts.classList.add("stale"); } else { hts.classList.remove("stale"); } }
     if(ageMin > 60){
       var h = Math.floor(ageMin / 60);
       var sa = $("staleAge"); if(sa) sa.textContent = "約 " + h + " 小時";
