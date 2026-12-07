@@ -922,6 +922,10 @@
     /* 星期幾單字（2026-11-28）：跟 HKT 日期，每秒更新一次（跨午夜自動轉）。 */
     var wdEl = $("tsWday");
     if (wdEl) wdEl.textContent = ["週日","週一","週二","週三","週四","週五","週六"][p.wd];
+    /* 2026-12-07：每分鐘重檢數據新鮮度一次（淨 T1M，主頁唔郁） */
+    if (p.s === 0 && typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES && typeof checkStale === "function" && typeof DB !== "undefined" && DB && DB.generated_at) {
+      checkStale(DB.generated_at);
+    }
   }
   buildLedClock();
   tickTsNow();
