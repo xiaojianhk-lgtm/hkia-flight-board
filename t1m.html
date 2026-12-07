@@ -201,6 +201,9 @@ try{
   .ts-upd-time{display:flex; align-items:baseline; gap:4px;}
   .ts-upd-time #tsWday{color:var(--accent); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums;}
   .ts-upd-time .ts-sep{color:var(--accent); font-weight:700; font-size:14px;}
+  /* 2026-12-07：數據更新時間過舊（≥12 分鐘）紅色閃爍 */
+  @keyframes headTsBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
+  #headTs.stale { color: var(--red); animation: headTsBlink 1s ease-in-out infinite; }
   /* 2026-12-07：固定欄左右各 8px（同表格邊線齊頭） */
   .dates{display:flex; gap:8px; padding:0; margin-bottom:2px;}
   .dates button{
