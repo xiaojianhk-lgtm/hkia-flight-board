@@ -673,9 +673,9 @@
               checkBayWatch(); checkFlightWatch();
               if(typeof showWatchPill === "function") showWatchPill();
             }
-            checkRainWatch(); flushAlerts();
+            flushAlerts();
           }else{
-            checkBayWatch(); checkRainWatch(); checkFlightWatch(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); flushAlerts();
           }
           done("updated");
         }else{
@@ -856,8 +856,7 @@
         checkBayWatch(); checkFlightWatch();
         showWatchPill();
       }
-      /* 落雨警告唔關 watch 事：預設開，開頁就要查（2026-11-03 修：之前閘喺上面個 if 入面，冇 watch 嗰陣開頁完全唔查雨） */
-      checkRainWatch(); flushAlerts();
+      flushAlerts();
     })
     .catch(function(e){
       // 數據載入失敗就留喺本站，唔跳去後備站：跳過去係另一個 origin，登入記錄（t1m-auth／hkia-auth-v3）唔見咗會彈密碼；而且後備站嗰邊用同一條數據鏈，跳過去都攞唔到
@@ -962,7 +961,7 @@
               render();
               if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             }
-            checkBayWatch(); checkRainWatch(); checkFlightWatch(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); flushAlerts();
           }
         })
         .catch(function(){});
@@ -984,7 +983,7 @@
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
           render();
           if(keepEx){ expanded = true; render(); }
-          checkBayWatch(); checkRainWatch(); checkFlightWatch(); flushAlerts();
+          checkBayWatch(); checkFlightWatch(); flushAlerts();
           /* 2026-12-05：T1M 更新嗰陣留喺原位，唔拉返時間線（後備站同步）；主頁維持原樣 */
           if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }
           else if(keepEx || query){ if(sy) window.scrollTo(0, sy); }

@@ -1,5 +1,5 @@
 /* HKIA Flight Board PWA service worker */
-var CACHE = "hkia-v294";
+var CACHE = "hkia-v295";
 var ASSETS = [
   "./hkiaflight.html",
   "./t1m.html",
@@ -37,9 +37,9 @@ self.addEventListener("fetch", function(e){
     e.respondWith(fetch(e.request).catch(function(){ return caches.match(e.request); }));
     return;
   }
-  /* 跨域 API（天文台 warnsum／rhrread、Open-Meteo 等）永遠行 network，唔入 cache：
+  /* 跨域 API（天文台 warnsum／rhrread 等）永遠行 network，唔入 cache：
      caches.match 唔理 fetch 嗰陣嘅 cache:"no-store"，舊寫法會將 CORS 200 回應
-     長期快取，令警告 banner／溫度／降雨預報變成舊數據 */
+     長期快取，令警告 banner／溫度變成舊數據 */
   if(url.origin !== self.location.origin){
     e.respondWith(fetch(e.request));
     return;
