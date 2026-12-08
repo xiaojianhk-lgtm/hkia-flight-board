@@ -49,7 +49,7 @@ function fetchDataJson(){
     try{
       var w = JSON.parse(localStorage.getItem(WATCH_KEY));
       if(!w || typeof w !== "object" || Array.isArray(w)) w = {};
-      Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !w[k].insp)) delete w[k]; });
+      Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !w[k].insp && !w[k].ackStand && !w[k].ackEst)) delete w[k]; });
       return w;
     }catch(e){ return {}; }
   })();
