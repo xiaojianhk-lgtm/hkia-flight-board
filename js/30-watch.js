@@ -844,8 +844,14 @@
 
 
   /* ---------- 天文台警告 banner（打風／暴雨先顯示） ---------- */
+  /* ---------- 天文台警告 banner（打風／暴雨先顯示） ----------
+     2026-12-09：加 ✕ 取消掣。撳一下收起，呢組警告唔再出，直至警告變咗（sig 唔同）先再出。
+     收起狀態存 localStorage（hkia-hkowarn-dismissed），key 係警告名串起嚟嘅 sig。 */
+  var HKOWARN_DISMISS_KEY = "hkia-hkowarn-dismissed";
   function checkHkoWarn(){
     var el = $("hkoWarn");
+    var tx = $("hkoWarnText");
+    if(!el) return;
     fetch("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc", {cache:"no-store"})
       .then(function(r){ return r.json(); })
       .then(function(d){
@@ -866,14 +872,33 @@
           }
         });
         if(show.length){
-          el.innerHTML = "⚠️ " + show.map(esc).join("、") + " <span style='font-weight:400;opacity:.7'>（航班可能受影響）</span>";
-          el.hidden = false;
+          var sig = show.join("、");
+          var dismissed = "";
+          try{ dismissed = localStorage.getItem(HKOWARN_DISMISS_KEY) || ""; }catch(e){}
+          if(dismissed === sig){ el.style.display = "none"; return; }
+          if(tx) tx.innerHTML = "⚠️ " + show.map(esc).join("、") + " <span style='font-weight:400;opacity:.7'>（航班可能受影響）</span>";
+          else el.innerHTML = "⚠️ " + show.map(esc).join("、") + " <span style='font-weight:400;opacity:.7'>（航班可能受影響）</span>";
+          el._warnSig = sig;
+          el.style.display = "flex";
         }else{
-          el.hidden = true;
+          el.style.display = "none";
         }
       })
-      .catch(function(){ el.hidden = true; });
+      .catch(function(){ el.style.display = "none"; });
   }
+  /* ✕ 取消：收起橫額，記低而家呢組警告嘅 sig；警告變咗先再出。 */
+  (function(){
+    var bx = $("hkoWarnX");
+    if(!bx) return;
+    bx.addEventListener("click", function(){
+      var el = $("hkoWarn");
+      if(!el) return;
+      el.style.display = "none";
+      if(el._warnSig){
+        try{ localStorage.setItem(HKOWARN_DISMISS_KEY, el._warnSig); }catch(e){}
+      }
+    });
+  })();
   checkHkoWarn();
   setInterval(checkHkoWarn, 15 * 60 * 1000);
 
