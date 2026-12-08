@@ -678,15 +678,15 @@ function fetchDataJson(){
       h += "<div><span>手動泊位：</span>"+esc(msD)+"（真實泊位已變動："+bh2.map(function(x){ return esc(x); }).join(" → ")+"）</div>";
     }
     /* 到開配對連結（2026-12-01，T1M 專頁）：備註頁顯示配對航班，撳一下跳去嗰班機；冇配對唔顯示。
-       主頁唔顯示（跟後備站同步去 T1M 嘅安排，主頁要另外開口先加） */
+       主頁唔顯示（跟後備站同步去 T1M 嘅安排，主頁要另外開口先加）。
+       配對一定係同一個 bay（findPairFlight 用同 bay 配），所以唔顯示 bay——航班編號＋時間就夠（2026-12-08 用戶話 W65 嗰個顯示多餘）。 */
     if(window.__T1M_NO_WATCH){
       try{
         var pr0 = findPairFlight(typ, f);
         if(pr0){
           var pTyp0 = typ === "arrival" ? "departure" : "arrival";
           var pTime0 = pTyp0 === "arrival" ? arrTimeHtml(pr0.f) : depTimeHtml(pr0.f);
-          var pBay0 = (manualStand(pTyp0, pr0.f) || pr0.f.stand || "—");
-          h += "<div><span>到開配對：</span><a class='pairlink' data-act='pair-jump'>"+esc(opId(pr0.f))+" · "+pTime0+" · "+esc(pBay0)+" ›</a>"+pairDateTag(f, pr0.f)+"</div>";
+          h += "<div><span>到開配對：</span><a class='pairlink' data-act='pair-jump'>"+esc(opId(pr0.f))+" · "+pTime0+" ›</a>"+pairDateTag(f, pr0.f)+"</div>";
         }
       }catch(e){}
     }
