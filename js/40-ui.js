@@ -245,6 +245,7 @@
       else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; noteEditingKey = ek; noteFocus = false; render(); }
       else if(act === "note-cancel" && it2){ deleteNote(it2.typ, it2.f); }
       else if(act === "copy-flight" && it2){ copyFlight(it2.typ, it2.f); }
+      else if(act === "ack-change" && it2){ if(typeof ackChange === "function") ackChange(it2.typ, it2.f); render(); }
       else if(act === "flight-follow" && it2){
         var fid = opId(it2.f).toUpperCase();
         var fwKey = (typeof flightWatches !== "undefined" && flightWatches[fid] && fid) || (typeof flightWatches !== "undefined" && flightWatches[fid + "|" + it2.typ] && fid + "|" + it2.typ);

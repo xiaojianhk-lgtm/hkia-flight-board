@@ -92,6 +92,54 @@ function fetchDataJson(){
     return !!(w && w.note);
   }
   function manualStand(typ, f){ var w = WATCH[watchKey(typ, f)]; return (w && w.stand) || ""; }
+  /* 已讀確認（T1M 專用，2026-12-08，跟後備站；主頁唔用呢幾個函數，主頁紅色邏輯照舊 inline）。
+     T1M 冇到港時間紅（主 repo 冇 ARR_TIME_RED_MIN），所以 changeRed.time 淨係離港先計。 */
+  function ackKey(typ, f){ try{ return "ack|" + typ + "|" + opId(f); }catch(e){ return ""; } }
+  function ackEntry(typ, f){
+    try{
+      var w = WATCH[watchKey(typ, f)];
+      var a = WATCH[ackKey(typ, f)];
+      if(!w && !a) return null;
+      return { ackStand: (w && w.ackStand) || (a && a.ackStand), ackEst: (w && w.ackEst) || (a && a.ackEst) };
+    }catch(e){ return null; }
+  }
+  function isAtGateArr(f){
+    if(!(f.ata && f.ata !== "—")) return false;
+    return !/^landed/i.test(f.status_raw || "");
+  }
+  function changeRed(typ, f){
+    var w = ackEntry(typ, f);
+    var ms = manualStand(typ, f);
+    var bay = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)
+      && f.stand !== (w && w.ackStand)
+      && !(typ === "arrival" && isAtGateArr(f));
+    var time = false;
+    if(typ === "departure" && !(f.ata && f.ata !== "—")){
+      time = !!(f.est && f.est !== "—" && f.est !== f.eta && f.est !== (w && w.ackEst));
+    }
+    return { time: time, bay: bay };
+  }
+  function ackChange(typ, f){
+    var k = watchKey(typ, f);
+    if(!WATCH[k]) WATCH[k] = {};
+    if(f.stand && f.stand !== "—") WATCH[k].ackStand = f.stand;
+    if(typ === "departure" && f.est && f.est !== "—") WATCH[k].ackEst = f.est;
+    if(typ === "arrival"){
+      var curA = (f.ata && f.ata !== "—") ? f.ata : (f.est && f.est !== "—" ? f.est : null);
+      if(curA) WATCH[k].ackEst = curA;
+    }
+    var ak = ackKey(typ, f);
+    if(ak){
+      if(!WATCH[ak]) WATCH[ak] = {};
+      if(f.stand && f.stand !== "—") WATCH[ak].ackStand = f.stand;
+      if(typ === "departure" && f.est && f.est !== "—") WATCH[ak].ackEst = f.est;
+      if(typ === "arrival"){
+        var curA2 = (f.ata && f.ata !== "—") ? f.ata : (f.est && f.est !== "—" ? f.est : null);
+        if(curA2) WATCH[ak].ackEst = curA2;
+      }
+    }
+    saveWatch();
+  }
   /* 已巡視級別 0/1/2（localStorage，同備註共用 WATCH） */
   function inspLevel(typ, f){ var w = WATCH[watchKey(typ, f)]; return (w && w.insp) || 0; }
   function setInspLevel(typ, f, lvl){
@@ -192,12 +240,15 @@ function fetchDataJson(){
     if(estShown) return esc(f.est)+"<span class='tmark'>E</span>";
     return "<span class='tsta'>"+esc(f.eta || "—")+"<span class='tmark'>S</span></span>";
   }
-  /* 離港時間顯示：已起飛正常顯示＋A、有變（預計同原定唔同）就紅色，否則原色 */
+  /* 離港時間顯示：已起飛正常顯示＋A、有變（預計同原定唔同）就紅色，否則原色。
+     T1M 用 changeRed（識 ack，已讀會清紅）；主頁照舊 inline 邏輯，零變動。 */
   function depTimeHtml(f){
     var t = eff(f);
     var flown = f.ata && f.ata !== "—";
     if(flown) return esc(t)+"<span class='tmark'>A</span>";
-    var changed = f.est && f.est !== "—" && f.est !== f.eta;
+    var changed;
+    if(T1M_AIRLINES){ changed = changeRed("departure", f).time; }
+    else { changed = f.est && f.est !== "—" && f.est !== f.eta; }
     if(changed) return "<span class='tchg'>"+esc(t)+"</span><span class='tmark tchg'>E</span>";
     return esc(t)+"<span class='tmark'>E</span>";
   }
@@ -278,8 +329,11 @@ function fetchDataJson(){
   function standHtml(typ, f){
     var ms = manualStand(typ, f);
     var shown = ms || f.stand;
-    /* L15：stand 係 —／空但 stand_old 存在嗰陣唔紅；L16：高亮 pill 入面唔用紅字（紅落藍／紫底睇唔到） */
-    var changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand);
+    /* L15：stand 係 —／空但 stand_old 存在嗰陣唔紅；L16：高亮 pill 入面唔用紅字（紅落藍／紫底睇唔到）。
+       T1M 用 changeRed（識 ack，已讀會清紅）；主頁照舊 inline 邏輯，零變動。 */
+    var changed;
+    if(T1M_AIRLINES){ changed = changeRed(typ, f).bay; }
+    else { changed = !ms && f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand); }
     var c = standColorCls(shown);
     var inner = changed ? "<span class='stchg'>"+esc(shown)+"</span>" : esc(shown);
     /* 長按航班編號高亮相同 Bay（2026-11-29，B 金底）：精確 bay 優先過同區，唔使靠顏色 class。
@@ -615,6 +669,23 @@ function fetchDataJson(){
         var hh = dm[1].padStart(2, "0");
         var mm = dm[2] ? dm[2].padStart(2, "0") : "00";
         fltHtml = " <span class='nbtn' style='cursor:default;'>FLT ~"+hh+":"+mm+"</span>";
+      }
+    }
+    /* 已讀確認＋變動鐘點（T1M 專用，2026-12-08，跟後備站；主頁唔出呢行）。
+       有未確認變動（紅）嗰陣先出，左邊係變動鐘點（時間／閘口分開計，邊個紅就出邊個），右邊係已讀連結；撳一下清走呢班機嘅紅，詳情板唔閂。
+       冇鐘點資料（部署前已紅嗰啲）就淨係出已讀連結。 */
+    if(T1M_AIRLINES){
+      var cr = changeRed(typ, f);
+      if(cr.time || cr.bay){
+        var parts = [];
+        if(cr.time && f.est_changed_at) parts.push("時間 <b style='color:var(--text);font-weight:600;'>" + esc(f.est_changed_at) + "</b>");
+        if(cr.bay && f.stand_changed_at) parts.push((typ === "arrival" ? "泊位 " : "閘口 ") + "<b style='color:var(--text);font-weight:600;'>" + esc(f.stand_changed_at) + "</b>");
+        var leftTxt = parts.length ? parts.join(" · ") + " 變動" : "";
+        if(leftTxt){
+          h += "<div style='margin-top:6px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;'><span style='font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>" + leftTxt + "</span><span data-act='ack-change' style='font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap;'>已讀，清除紅色標記</span></div>";
+        }else{
+          h += "<div style='margin-top:6px;text-align:right;'><span data-act='ack-change' style='font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer;'>已讀，清除紅色標記</span></div>";
+        }
       }
     }
     h += "<div style='margin-top:6px;white-space:nowrap;'><button class='nbtn' data-act='copy-flight'>📋 複製航班資料</button> "+
