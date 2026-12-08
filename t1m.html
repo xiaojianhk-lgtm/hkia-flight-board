@@ -268,6 +268,22 @@ try{
     display:flex; align-items:center; justify-content:center;
     -webkit-tap-highlight-color:transparent;
   } /* 2026-11-21 晚：底色跟搜尋欄一樣透明（之前係 var(--card) 實色） */
+  /* 變動掣（2026-12-08，T1M 跟後備站）：星掣前面，紅色 ! 號 */
+  .chgbtn{
+    position:relative; flex-shrink:0; width:44px; height:auto; border-radius:10px;
+    border:1.5px solid var(--line); background:transparent; cursor:pointer; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .chgsym{color:var(--muted); font-size:26px; font-weight:700; line-height:1;}
+  .chgbtn.on{border-color:#c00; background:rgba(204,0,0,.08);}
+  .chgbtn.on .chgsym{color:#c00;}
+  .chgbadge{
+    position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:10px;
+    background:#c00; color:#fff; font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box;
+  }
+  .chgbadge[hidden]{display:none;}
   .starbtn svg{color:var(--muted);}
   .starbtn.on{border-color:#b8860b; background:rgba(184,134,11,.12);}
   .starbtn.on svg{color:#b8860b; fill:#b8860b;}
@@ -722,6 +738,10 @@ try{(function(){
         <span id="qcounts" aria-hidden="true"></span>
         <button id="qclear" class="qclear" aria-label="清除">✕</button>
       </div>
+      <button id="chgBtn" class="chgbtn" aria-label="只顯示有變動的航班">
+        <span class="chgsym">!</span>
+        <span id="chgBadge" class="chgbadge" hidden>0</span>
+      </button>
       <button id="starBtn" class="starbtn" aria-label="只顯示有備註的航班">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z"/></svg>
         <span id="starBadge" class="starbadge" hidden>0</span>

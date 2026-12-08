@@ -34,7 +34,7 @@ function fetchDataJson(){
         .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
     });
 }
-  var DB = null, dateIdx = 1, query = "", starOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班 */
+  var DB = null, dateIdx = 1, query = "", starOnly = false, chgOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班；chgOnly：變動掣篩選（2026-12-08，T1M 跟後備站），淨顯示有變動又未完航班 */
   var hideCargo = true, hidePax = false, onlyHas = true, hideCX = false, dirMode = "both";
   /* T1M 專頁 config：t1m.html 經 window.__T1M_AIRLINES 傳航空公司名單、window.__T1M_WATCH_KEY 分開存備註；
      主頁唔設呢兩個 flag，行為完全唔變 */
@@ -478,6 +478,33 @@ function fetchDataJson(){
     for(i=0;i<g.dep.length;i++) if(isStarFlight('departure', g.dep[i])) n++;
     return n;
   }
+  /* 變動掣（T1M，2026-12-08，跟後備站；主頁唔用）：有變動又未完嘅航班先計。T1M 冇到港時間紅，所以到港淨係 bay 紅先計。 */
+  function isChangedFlight(typ, f){
+    if(!f) return false;
+    if(f.cancelled) return false;
+    if(typ === "arrival" && isAtGateArr(f)) return false;
+    if(typ === "departure" && f.ata && f.ata !== "—") return false;
+    var cr = changeRed(typ, f);
+    if(cr.bay) return true;
+    if(cr.time){
+      if(typ === "arrival") return true;
+      /* 離港：早到唔計，淨係 est 遲過 eta 先算延誤（跨午夜用 ±720 wrap） */
+      var em = toMin(f.est), sm = toMin(f.eta);
+      if(em === 99999 || sm === 99999) return false;
+      var diff = em - sm;
+      if(diff < -720) diff += 1440;
+      else if(diff > 720) diff -= 1440;
+      if(diff > 0) return true;
+    }
+    return false;
+  }
+  function chgOnlyCount(){
+    if(!DB || !DB.dates || !DB.days) return 0;
+    var g = getLists(), n = 0, i;
+    for(i=0;i<g.arr.length;i++) if(isChangedFlight('arrival', g.arr[i])) n++;
+    for(i=0;i<g.dep.length;i++) if(isChangedFlight('departure', g.dep[i])) n++;
+    return n;
+  }
 
   function merged(){
     if(!DB || !DB.dates || !DB.days) return [];
@@ -490,6 +517,10 @@ function fetchDataJson(){
     /* 關注頁模式／星掣：淨顯示關注航班／關注 bay／有備註嘅航班 */
     if(window.__WATCH_ONLY || starOnly){
       items = items.filter(function(it){ return isStarFlight(it.typ, it.f); });
+    }
+    /* 變動掣（T1M，2026-12-08，跟後備站）：淨顯示有變動又未完嘅航班；主頁冇呢個掣，唔會入呢度 */
+    if(chgOnly && T1M_AIRLINES){
+      items = items.filter(function(it){ return isChangedFlight(it.typ, it.f); });
     }
     return items;
   }

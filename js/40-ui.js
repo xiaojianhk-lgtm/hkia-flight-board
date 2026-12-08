@@ -90,9 +90,22 @@
       badge.hidden = !(n > 0);
     }
   }
+  /* 變動掣（T1M，2026-12-08，跟後備站）：主頁冇 chgBtn，呢個函數會即刻 return，零影響 */
+  function updateChgBtn(){
+    var btn = $("chgBtn"), badge = $("chgBadge");
+    if(!btn) return;
+    var n = 0;
+    try{ if(typeof chgOnlyCount === "function") n = chgOnlyCount(); }catch(e){}
+    btn.classList.toggle("on", !!chgOnly);
+    if(badge){
+      badge.textContent = n;
+      badge.hidden = !(n > 0);
+    }
+  }
   var _starBtn = $("starBtn");
   if(_starBtn) _starBtn.addEventListener("click", function(){
     starOnly = !starOnly;
+    if(starOnly){ chgOnly = false; try{ if(typeof updateChgBtn === "function") updateChgBtn(); }catch(e){} }
     updateStarBtn();
     var mainEl = document.querySelector("main");
     var hdr = document.querySelector("header");
@@ -116,6 +129,39 @@
         var n = 0;
         try{ if(typeof starOnlyCount === "function") n = starOnlyCount(); }catch(e){}
         showToast(n > 0 ? (isT1M ? "只顯示有備註（" + n + " 班）" : "只顯示關注＋有備註（" + n + " 班）") : (isT1M ? "暫時冇有備註嘅航班" : "暫時冇關注或有備註嘅航班"));
+      }else{
+        showToast("已顯示全部航班");
+      }
+    }
+  });
+  /* 變動掣（T1M，2026-12-08，跟後備站）：主頁冇 chgBtn，呢段唔會觸發 */
+  var _chgBtn = $("chgBtn");
+  if(_chgBtn) _chgBtn.addEventListener("click", function(){
+    chgOnly = !chgOnly;
+    if(chgOnly){
+      starOnly = false;
+      try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+      /* 撳變動嗰陣清搜尋字，免得兩樣一齊篩到冇嘢睇 */
+      if(typeof q !== "undefined" && q){ q.value = ""; q.blur(); try{ q.parentElement.classList.remove("hasq"); }catch(e){} }
+      query = "";
+    }
+    updateChgBtn();
+    var mainEl = document.querySelector("main");
+    var hdr = document.querySelector("header");
+    if(chgOnly){
+      if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
+      render();
+      window.scrollTo(0, hdr ? hdr.offsetHeight : 0);
+    }else{
+      if(mainEl) mainEl.style.minHeight = "";
+      render();
+      if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+    }
+    if(typeof showToast === "function"){
+      if(chgOnly){
+        var n = 0;
+        try{ if(typeof chgOnlyCount === "function") n = chgOnlyCount(); }catch(e){}
+        showToast(n > 0 ? "只顯示變動航班（" + n + " 班）" : "暫時冇變動航班");
       }else{
         showToast("已顯示全部航班");
       }
@@ -286,6 +332,12 @@
           try{ updateStarBtn(); }catch(e){}
           var mainEl = document.querySelector("main");
           if(mainEl) mainEl.style.minHeight = "";
+        }
+        if(chgOnly){
+          chgOnly = false;
+          try{ updateChgBtn(); }catch(e){}
+          var mainEl2 = document.querySelector("main");
+          if(mainEl2) mainEl2.style.minHeight = "";
         }
         if(query){
           query = "";

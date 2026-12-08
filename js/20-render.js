@@ -119,6 +119,8 @@
     }
     /* 星掣（2026-11-21）：每次 render 更新星掣狀態＋數字章 */
     try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+    /* 變動掣（2026-12-08，T1M）：每次 render 更新 ! 掣狀態＋數字章；主頁冇 #chgBtn，函數會即刻 return，唔影響主頁 */
+    try{ if(typeof updateChgBtn === "function") updateChgBtn(); }catch(e){}
     /* 關注中卡片（2026-11-30，T1M）：每次 render 更新卡片；主頁冇 #watchCard，函數會即刻 return，唔影響主頁 */
     try{ if(typeof updateWatchCard === "function") updateWatchCard(); }catch(e){}
     /* 搜尋框班數（2026-11-23）：獨立元素顯示而家呢日到港／離港班數（跟返現行篩選＋搜尋字串；唔係 placeholder，所以打字嗰陣都唔會隱藏） */
