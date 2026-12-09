@@ -875,16 +875,18 @@
           var sig = show.join("、");
           var dismissed = "";
           try{ dismissed = localStorage.getItem(HKOWARN_DISMISS_KEY) || ""; }catch(e){}
-          if(dismissed === sig){ el.style.display = "none"; return; }
+          if(dismissed === sig){ el.style.display = "none"; setBarH(); return; }
           if(tx) tx.innerHTML = "⚠️ " + show.map(esc).join("、") + " <span style='font-weight:400;opacity:.7'>（航班可能受影響）</span>";
           else el.innerHTML = "⚠️ " + show.map(esc).join("、") + " <span style='font-weight:400;opacity:.7'>（航班可能受影響）</span>";
           el._warnSig = sig;
           el.style.display = "flex";
+          setBarH(); /* 橫額出現會撐高頂欄，表頭黐位（--barH）要即刻重計 */
         }else{
           el.style.display = "none";
+          setBarH();
         }
       })
-      .catch(function(){ el.style.display = "none"; });
+      .catch(function(){ el.style.display = "none"; setBarH(); });
   }
   /* ✕ 取消：收起橫額，記低而家呢組警告嘅 sig；警告變咗先再出。 */
   (function(){
@@ -894,6 +896,7 @@
       var el = $("hkoWarn");
       if(!el) return;
       el.style.display = "none";
+      setBarH(); /* 頂欄矮咗，表頭黐位（--barH）要即刻重計，唔係表頭會黐低咗留條罅 */
       if(el._warnSig){
         try{ localStorage.setItem(HKOWARN_DISMISS_KEY, el._warnSig); }catch(e){}
       }
