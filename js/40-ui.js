@@ -1051,7 +1051,9 @@
           else scrollToEightAbove();
         }
       })
-      .catch(function(){});
+      /* 2026-12-10：切 app 返嚟嗰陣網絡可能未 ready，fetch 失敗唔好靜默放棄——2 秒後再試一次。
+         只試一次；T1M 閘住，主頁唔郁。 */
+      .catch(function(){ if(typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES){ setTimeout(function(){ if(!document.hidden) checkFlightUpdate(); }, 2000); } });
   }
   setInterval(function(){
     if(Date.now() - lastActive < 60000 && !watchCount() && !flightWatchCount()) return;
@@ -1064,6 +1066,14 @@
       if(window.__hkiaCheckTemp) window.__hkiaCheckTemp();
     }
   });
+  /* 2026-12-10：切去別的 app 再返嚟唔自動更新（後備站同病，T1M 同步修）——iOS PWA 恢復嗰陣
+     visibilitychange 有時唔出，或者出嗰陣網絡未 ready，fetch 靜默失敗就永遠唔更新。
+     加多兩個觸發點補底：focus（切 app 返嚟實出）＋pageshow（bfcache 還原都出）。
+     T1M 閘住，主頁唔郁。 */
+  if(typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES){
+    window.addEventListener("focus", function(){ checkFlightUpdate(); });
+    window.addEventListener("pageshow", function(){ checkFlightUpdate(); });
+  }
   /* 標題欄長按隱藏方向（主頁 hkiaflight.html＋T1M t1m.html）——雙擊跳關注頁已取消（2026-11-30，改用星掣） */
   (function(){
     var thead = document.querySelector("thead");
