@@ -1049,13 +1049,21 @@
           checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
           if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
-          render();
-          if(keepEx){ expanded = true; render(); }
+          /* Batch4 第17項：fetch 之前 check 過 guard 唔夠——等數據期間用戶
+             可能啱啱開咗詳情／打緊備註／搜尋緊，render 前要再 check 一次，
+             唔係會重畫抹走未存備註。DB 照更新，畫面等用戶閂咗先跟。 */
+          var _busy = !!(detailKey || noteEditingKey || document.activeElement === q || overlay.classList.contains("open"));
+          if(!_busy){
+            render();
+            if(keepEx){ expanded = true; render(); }
+          }
           checkBayWatch(); checkFlightWatch(); flushAlerts();
           /* 2026-12-05：T1M 更新嗰陣留喺原位，唔拉返時間線（後備站同步）；主頁維持原樣 */
-          if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }
-          else if(keepEx || query){ if(sy) window.scrollTo(0, sy); }
-          else scrollToEightAbove();
+          if(!_busy){
+            if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }
+            else if(keepEx || query){ if(sy) window.scrollTo(0, sy); }
+            else scrollToEightAbove();
+          }
         }
       })
       /* 2026-12-10：切 app 返嚟嗰陣網絡可能未 ready，fetch 失敗唔好靜默放棄——2 秒後再試一次。

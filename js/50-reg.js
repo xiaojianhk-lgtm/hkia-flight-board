@@ -5,18 +5,26 @@
    呢個檔載入失敗、本地數據損壞，成個板都會跌返去今日嘅樣（顯示航點），唔會死頁。
    呢個檔載入嗰陣唔掂 DOM，淨係定義函數；所有 DOM 操作都等用戶觸發先做。 */
 var REG_KEY = "hkia-reg-v1";
+/* Batch4 第19項：記憶體 cache——之前 regFor 每行 render／每班搜尋都重新
+   JSON.parse 成份 localStorage，匯入機尾號後打字卡頓。而家 parse 一次
+   存 cache，匯入／清除嗰陣更新／失效，render 同搜尋路徑都行 cache。 */
+var _regCache = null, _regCacheLoaded = false;
 function normReg(s){ return String(s == null ? "" : s).replace(/\s+/g, "").toUpperCase(); }
 function regLoadData(){
+  if(_regCacheLoaded) return _regCache;
   try{
     var d = JSON.parse(localStorage.getItem(REG_KEY) || "null");
-    if(!d || typeof d !== "object" || Array.isArray(d)) return null;
+    if(!d || typeof d !== "object" || Array.isArray(d)) d = null;
+    _regCache = d; _regCacheLoaded = true;
     return d;
-  }catch(e){ return null; }
+  }catch(e){ _regCache = null; _regCacheLoaded = true; return null; }
 }
 function regFmtDate(dt){
   return dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2);
 }
-/* 對位：跟備註同一個慣例，用而家睇緊嗰日 tab 嘅日期＋方向＋航班編號（去空格大寫）。
+/* 對位：用航班自己嘅原定日期（f._sdate，getLists 掃嗰陣記低）＋方向＋航班編號（去空格大寫）；
+   冇 _sdate 先跌返而家睇緊嗰日 tab 嘅日期。延誤過午夜顯示去咗下一日 tab，
+   key 仍然對返匯入嗰日（原定日期），機尾號唔會消失。
    同一日同編號同方向有多班（極少），就用班機顯示時間最近嗰個。
    時間只認 HH:MM（00–23:00–59），唔啱格式當無效時間；比對嗰陣用班機全部
    已知時間（eta／est／ata／atd）取最近距離，唔淨係靠 eff 一個值。 */
@@ -29,7 +37,7 @@ function regFor(typ, f){
     if(typeof DB === "undefined" || !DB || !DB.dates || typeof dateIdx === "undefined" || !DB.dates[dateIdx]) return null;
     if(typeof opId !== "function" || typeof eff !== "function" || typeof toMin !== "function") return null;
     var data = regLoadData(); if(!data) return null;
-    var date = DB.dates[dateIdx];
+    var date = (f && f._sdate) || DB.dates[dateIdx];
     var key = date + "|" + typ + "|" + opId(f);
     var arr = data[date] && data[date][key];
     if(!arr || !arr.length) return null;
@@ -80,16 +88,19 @@ function regImportJson(text){
       if(!map[k]) map[k] = [];
       map[k].push({time: tm, reg: rg, type: ty});
     }
-    var data = regLoadData() || {};
+    var data = {};
+    var _old = regLoadData() || {};
+    Object.keys(_old).forEach(function(d){ data[d] = _old[d]; });
     data[j.date] = map;
     var cut = new Date(Date.now() + 8 * 3600 * 1000 - 86400000).toISOString().slice(0, 10); /* HKT 昨日，唔用裝置本地午夜 */
     Object.keys(data).forEach(function(d){ if(d < cut) delete data[d]; });
     localStorage.setItem(REG_KEY, JSON.stringify(data));
+    _regCache = data; _regCacheLoaded = true; /* 匯入成功先更新 cache，寫入失敗 cache 唔受污染 */
     return {ok: true, date: j.date, count: j.flights.length};
   }catch(e){ return {ok: false, error: "JSON 解唔開"}; }
 }
 function regClearData(){
-  try{ localStorage.removeItem(REG_KEY); return true; }catch(e){ return false; }
+  try{ localStorage.removeItem(REG_KEY); _regCache = null; _regCacheLoaded = true; return true; }catch(e){ return false; }
 }
 function regStoredSummary(){
   try{

@@ -19,6 +19,16 @@
       showN = Math.min(pageN, items.length);
       start = Math.max(0, Math.min(divPos - aboveN, items.length - showN));
     }
+    /* Batch4 第17項：開緊詳情／打緊備註嗰班跌出 60 班 window（時間線碌動／
+       刷新後位置變）唔好即刻閂詳情抹走未存備註——班機仲喺 items 入面就
+       挪 window 包返佢；真係唔喺列表（篩選走咗／數據冇咗）先閂。 */
+    if(detailKey && !expanded && !query && dateIdx === 1 && items.length > showN){
+      var _dIdx = items.map(itemKey).indexOf(detailKey);
+      if(_dIdx >= 0 && (_dIdx < start || _dIdx >= start + showN)){
+        start = _dIdx < start ? _dIdx : _dIdx - showN + 1;
+        start = Math.max(0, Math.min(start, items.length - showN));
+      }
+    }
     var list = expanded ? items : items.slice(start, start + showN);
     lastItems = list;
     if(detailKey && list.map(itemKey).indexOf(detailKey) === -1){ detailKey = null; noteEditingKey = null; }

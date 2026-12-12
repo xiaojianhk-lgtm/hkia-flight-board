@@ -68,13 +68,22 @@ function fetchDataJson(){
       return w;
     }catch(e){ return {}; }
   })();
-  function saveWatch(){ try{ localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); }catch(e){} }
+  /* Batch4 第20項：localStorage save 失敗（爆 quota／私隱模式）唔好靜默——
+     用現有 toast 話返用戶，60 秒節流免得連續 save 彈到冇停。 */
+  var _saveFailToastAt = 0;
+  function saveFailToast(){
+    var now = Date.now();
+    if(now - _saveFailToastAt < 60000) return;
+    _saveFailToastAt = now;
+    try{ if(typeof showToast === "function") showToast("儲存失敗，資料可能未保存", true); }catch(e){}
+  }
+  function saveWatch(){ try{ localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); }catch(e){ saveFailToast(); } }
   /* ---------- 隱藏已取消航班（localStorage，淨係呢部機；撳詳情「已取消」即隱藏） ---------- */
   var HIDDEN_KEY = WATCH_KEY + "-hidden";
   var HIDDEN = (function(){
     try{ var h = JSON.parse(localStorage.getItem(HIDDEN_KEY)); return (h && typeof h === "object" && !Array.isArray(h)) ? h : {}; }catch(e){ return {}; }
   })();
-  function saveHidden(){ try{ localStorage.setItem(HIDDEN_KEY, JSON.stringify(HIDDEN)); }catch(e){} }
+  function saveHidden(){ try{ localStorage.setItem(HIDDEN_KEY, JSON.stringify(HIDDEN)); }catch(e){ saveFailToast(); } }
   function pruneHidden(){
     if(!DB || !DB.dates || !DB.dates.length) return;
     var earliest = DB.dates[0];
@@ -214,7 +223,8 @@ function fetchDataJson(){
         var changed = false;
         if(d.pax && Array.isArray(d.pax) && d.pax.length){ HAS_PAX_CODES = d.pax; changed = true; }
         if(d.cargo && Array.isArray(d.cargo) && d.cargo.length){ HAS_CARGO_CODES = d.cargo; changed = true; }
-        if(changed && typeof DB !== "undefined" && DB && typeof render === "function"){ try{ render(); }catch(e){} }
+        /* Batch4 第17項：異步攞名單返嚟 render 前再 check guard，打緊備註／開緊詳情唔好重畫抹字 */
+        if(changed && typeof DB !== "undefined" && DB && typeof render === "function" && !detailKey && !(typeof noteEditingKey !== "undefined" && noteEditingKey)){ try{ render(); }catch(e){} }
       }).catch(function(){});
     }catch(e){}
   }
@@ -621,6 +631,7 @@ function fetchDataJson(){
       var list = (days[dd] && days[dd][otherTyp]) || [];
       for(var i=0;i<list.length;i++){
         var g = list[i];
+        g._sdate = dd; /* Batch4 第18項：manualStand key 用原定日期，唔好跌返 tab 日期攞錯日 */
         var gb = ((manualStand(otherTyp, g) || g.stand || "") + "").toUpperCase();
         if(!gb || gb !== bay) continue;
         /* 取消咗嘅航班唔配（唔係真係飛） */

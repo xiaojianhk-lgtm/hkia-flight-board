@@ -110,7 +110,7 @@
   var bayMiss = {};
   var WB_KEY = "hkia-watchbay-v1";
   function saveBayWatch(){
-    try{ localStorage.setItem(WB_KEY, JSON.stringify({bays:watchBays})); }catch(e){}
+    try{ localStorage.setItem(WB_KEY, JSON.stringify({bays:watchBays})); }catch(e){ if(typeof saveFailToast === "function") saveFailToast(); }
   }
   function loadWatch(){
     if(window.__T1M_NO_WATCH) return;
@@ -194,6 +194,7 @@
       var day = DB.days[d];
       (day.arrival || []).forEach(function(f){
         if(effClampedDate(f, d) !== target) return;
+        f._sdate = d; /* Batch4 第18項：manualStand key 用原定日期（bucket），唔好跌返 tab 日期 */
         var st = (manualStand("arrival", f) || f.stand || "").toUpperCase();
         /* H6：記低每班機嘅實際日期（date＝effDate＝target）同原定日期（sdate＝bucket），
            checkBayWatch 嘅 seen key 要跟實際日期走，唔係跟 armDate */
@@ -201,6 +202,7 @@
       });
       (day.departure || []).forEach(function(f){
         if(effClampedDate(f, d) !== target) return;
+        f._sdate = d; /* Batch4 第18項：同上 */
         var st = (manualStand("departure", f) || f.stand || "").toUpperCase();
         if(st === b || (f.stand_old || "").toUpperCase() === b) out.push({typ:"departure", f:f, date:target, sdate:d});
       });
@@ -262,7 +264,9 @@
           if(typeof mergeOldEst === "function") mergeOldEst(d); /* M16：新數據覆寫前留返舊 est */
           DB = d;
           var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
-          if(typeof buildDates==="function") buildDates(); render();
+          if(typeof buildDates==="function") buildDates();
+          /* Batch4 第17項：異步返嚟 render 前再 check guard，唔好抹走未存備註 */
+          if(!detailKey && !(typeof noteEditingKey !== "undefined" && noteEditingKey)) render();
         }
         return doArm();
       })
@@ -490,7 +494,7 @@
       if(typ && pair[0] !== typ) return;
       pair[1].forEach(function(f){
         if(found) return;
-        if(opId(f).toUpperCase() === fidU) found = {typ:pair[0], f:f, sdate:sdate};
+        if(opId(f).toUpperCase() === fidU){ f._sdate = sdate; found = {typ:pair[0], f:f, sdate:sdate}; } /* Batch4 第18項：flightBay/manualStand 用原定日期 */
       });
     });
     if(!found) return null;
@@ -512,6 +516,7 @@
           var ed = effClampedDate(f, d);
           var ms = Date.parse(ed + "T" + (eff(f) || "00:00") + ":00+08:00");
           if(isNaN(ms)) ms = Date.parse(ed + "T00:00:00+08:00");
+          f._sdate = d; /* Batch4 第18項：同上 */
           var cand = {it:{typ:pair[0], f:f, sdate:d}, date:ed, ms:ms};
           if(ms >= now - 30*60000){ if(!bestFuture || ms < bestFuture.ms) bestFuture = cand; }
           else if(!bestPast || ms > bestPast.ms) bestPast = cand;
@@ -699,7 +704,7 @@
   window.__hkiaResyncWatches = resyncLocalWatches;
   var FW_KEY = "hkia-flightwatch-v1";
   function saveFlightWatch(){
-    try{ localStorage.setItem(FW_KEY, JSON.stringify({flights:flightWatches})); }catch(e){}
+    try{ localStorage.setItem(FW_KEY, JSON.stringify({flights:flightWatches})); }catch(e){ if(typeof saveFailToast === "function") saveFailToast(); }
   }
   function loadFlightWatch(){
     if(window.__T1M_NO_WATCH) return;
@@ -742,7 +747,7 @@
         pair[1].forEach(function(f){
           if(found) return;
           if(effClampedDate(f, d) !== target) return;
-          if(opId(f).toUpperCase() === fidU) found = {typ:pair[0], f:f, sdate:d};  /* sdate = 呢班機喺 data 入面屬於邊一日（原定日期） */
+          if(opId(f).toUpperCase() === fidU){ f._sdate = d; found = {typ:pair[0], f:f, sdate:d}; }  /* sdate = 呢班機喺 data 入面屬於邊一日（原定日期）；Batch4 第18項順手記低俾 manualStand 用 */
         });
       });
     });
@@ -776,7 +781,7 @@
         if(typ && pair[0] !== typ) return;
         pair[1].forEach(function(f){
           if(foundS) return;
-          if(opId(f).toUpperCase() === fidU) foundS = {typ:pair[0], f:f, sdate:w.sdate};
+          if(opId(f).toUpperCase() === fidU){ f._sdate = w.sdate; foundS = {typ:pair[0], f:f, sdate:w.sdate}; }
         });
       });
       if(!foundS) return null;
@@ -869,7 +874,8 @@
     saveFlightWatch(); if(!entry.silent) showWatchPill();
     if(!entry.silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ, false, newSdate);
     /* M22：arm 成功就呢度 render 一次（40-ui.js 詳情「關注」掣外層唔再 render，免 render 兩次閃爍） */
-    if(typeof render === "function") render();
+    /* Batch4 第17項：arm 係異步（先 fetch），完成嗰陣用戶可能打緊另一班備註，唔好 render 抹字 */
+    if(typeof render === "function" && !(typeof noteEditingKey !== "undefined" && noteEditingKey)) render();
     return true;
   }
   function disarmFlightWatch(fid){
@@ -905,6 +911,14 @@
             p.then(function(ok){
               try{
                 if(ok && flightWatches[wkey] && flightWatches[wkey].sdate === noteSdate){
+                  /* Batch4 第18項競態：arm 未完成用戶已刪備註——刪嗰陣 watch
+                     仲未存在／未有 auto 標記，disarm 唔到；arm 完成先發現
+                     備註冇咗，就即刻取消返，唔留孤兒 auto watch。 */
+                  var _noteStill = (typeof WATCH !== "undefined" && WATCH[k] && WATCH[k].note);
+                  if(!_noteStill){
+                    if(typeof disarmFlightWatch === "function") disarmFlightWatch(wkey);
+                    return;
+                  }
                   flightWatches[wkey].auto = true;
                   if(typeof saveFlightWatch === "function") saveFlightWatch();
                 }
@@ -1022,19 +1036,11 @@
           if(flightMiss[fid]) delete flightMiss[fid];
         }
       }catch(e){
-        /* Batch2 C：個別 watch 出錯唔中斷成個檢查，但唔即刻刪——保留下轉再試，
-           連續 3 轉都出錯先當真損壞刪走＋同步伺服器（silent 除外）。 */
+        /* Batch4 第20項：個別 watch 出錯唔中斷成個檢查，亦唔刪 watch——
+           出錯可能係數據暫時缺欄／程式路徑問題，刪咗用戶關注救唔返；
+           淨記計數（封頂免無限增長），保留下轉再試，用戶自己取消先算。 */
         try{
-          flightErr[fid] = (flightErr[fid] || 0) + 1;
-          if(flightErr[fid] >= 3){
-            var _wE = flightWatches[fid];
-            var _silE = !!(_wE && _wE.silent);
-            delete flightWatches[fid];
-            delete flightErr[fid];
-            changed = true;
-            if(flightMiss[fid]) delete flightMiss[fid];
-            if(!_silE){ var _pE = (fid || "").split("|"); pushWatchRemove("flight", _pE[0], _pE[1] || ""); }
-          }
+          flightErr[fid] = Math.min((flightErr[fid] || 0) + 1, 99);
         }catch(e2){}
       }
     });
