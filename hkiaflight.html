@@ -47,17 +47,23 @@
     }
     return false;
   }
+  function hasUsableAuth(a){
+    return !!(a && Array.isArray(a.passwords) && a.passwords.length);
+  }
   function verify(){
-    fetch("https://xiaojian-visit-log.xiaojian-hk.workers.dev/api/auth-public", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(a){
+    fetch("https://xiaojian-visit-log.xiaojian-hk.workers.dev/api/auth-public", {cache:"no-store"}).then(function(r){
+      if(!r.ok) throw new Error("auth http " + r.status);
+      return r.json();
+    }).then(function(a){
       var cur = null;
       try{ cur = localStorage.getItem(KEY); }catch(e){}
-      // 舊 v2/v1 遷移：試下將舊 hash 轉做新格式（如果舊 hash 仲喺 list 度）
+      // 舊 v2/v1 遷移：唔做自動遷移，要重新入一次性密碼
       if(hadOld && !cur){
-        // 唔做自動遷移，要佢哋重新入一次性密碼
         window.__hkiaLocked = true;
         document.documentElement.classList.add("locked");
         window.dispatchEvent(new Event("hkia-relock"));
-      }else if(cur && !isValidHash(cur, a, false)){
+      }else if(cur && hasUsableAuth(a) && !isValidHash(cur, a, false)){
+        // 淨係攞到非空清單、而且證實已撤銷，先重新鎖；空清單／網絡失敗維持 fail-open
         window.__hkiaLocked = true;
         document.documentElement.classList.add("locked");
         window.dispatchEvent(new Event("hkia-relock"));
@@ -98,17 +104,26 @@
       }).catch(function(){});
     }catch(e){}
   }
+  var gateSetupDone = false;
   function initGate(){
+    if(gateSetupDone) return;
     var gate = document.getElementById("gate");
     if(!gate) return;
-    window.addEventListener("hkia-relock", function(){
-      gate.hidden = false;
-      var pw = document.getElementById("gatePw");
-      if(pw) setTimeout(function(){ pw.focus(); }, 200);
-    });
-    if(!window.__hkiaLocked) return;
-    gate.hidden = false;
+    gateSetupDone = true;
     var pw = document.getElementById("gatePw"), err = document.getElementById("gateErr");
+    var gateGoBtn = document.getElementById("gateGo");
+    var EMERGENCY_HASH = "0c1a70e4512ee6f78c92820756a4026ce1f93872369624f31cf206614b2e231f";
+    var serverAuth = null;
+    var authFetchFailed = false;
+    var authLoading = false;
+    var authPromise = null;
+    var authGeneration = 0;
+    var authAttempts = 0;
+    var authRetryTimer = null;
+    var authSoftTimer = null;
+    var authAbandonTimer = null;
+    var loginBusy = false;
+
     function sha256(s){
       if(crypto.subtle && crypto.subtle.digest){
         return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function(b){
@@ -117,72 +132,157 @@
       }
       return Promise.resolve("UNSUPPORTED");
     }
-    var serverAuth = null;
-    var authFetchFailed = false;
-    var authLoading = true;
-    var gateGoBtn = document.getElementById("gateGo");
-    if(gateGoBtn) gateGoBtn.disabled = true; /* B1: 等密碼 list 載入完成先俾撳，防 race condition */
-    fetch("https://xiaojian-visit-log.xiaojian-hk.workers.dev/api/auth-public", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(a){
-      serverAuth = a;
-      authLoading = false;
-      if(gateGoBtn) gateGoBtn.disabled = false;
-    }).catch(function(){
-      authFetchFailed = true; /* B2: 記低係網絡失敗，唔係密碼錯 */
-      authLoading = false;
-      if(gateGoBtn) gateGoBtn.disabled = false;
-    });
-    /* B3 (2026-12-06)：上面個 fetch 冇 timeout，網絡慢／Worker 冷啟動嗰陣掣會一直死，撳極都冇反應。
-       5 秒未返就當失敗，放開個掣（之後 fetch 返嚟 serverAuth 照樣會更新，下次撳就用到）。 */
-    setTimeout(function(){
-      if(authLoading){
-        authFetchFailed = true;
-        authLoading = false;
-        if(gateGoBtn) gateGoBtn.disabled = false;
+    function setButtonState(){
+      if(gateGoBtn) gateGoBtn.disabled = !!(loginBusy || (window.__hkiaLocked && authLoading && !serverAuth));
+    }
+    function clearAuthTimers(){
+      if(authSoftTimer){ clearTimeout(authSoftTimer); authSoftTimer = null; }
+      if(authAbandonTimer){ clearTimeout(authAbandonTimer); authAbandonTimer = null; }
+    }
+    function scheduleAuthRetry(){
+      if(serverAuth || authRetryTimer || authAttempts >= 6) return;
+      var delays = [2000, 4000, 8000, 15000, 30000];
+      var delay = delays[Math.min(Math.max(authAttempts - 1, 0), delays.length - 1)];
+      if(window.__hkiaLocked) err.textContent = "網絡連接失敗，正在自動重試…";
+      authRetryTimer = setTimeout(function(){
+        authRetryTimer = null;
+        fetchAuth(false);
+      }, delay);
+    }
+    function fetchAuth(manual){
+      if(serverAuth) return Promise.resolve(serverAuth);
+      if(authPromise) return authPromise;
+      if(manual){
+        authAttempts = 0;
+        if(authRetryTimer){ clearTimeout(authRetryTimer); authRetryTimer = null; }
       }
-    }, 5000);
-    function go(){
-      /* B3：Enter 鍵繞過 disabled 掣，list 未載入嗰陣撳 Enter 會誤報「密碼錯誤」兼清走密碼；載入中嗰陣淨係提示，唔清密碼 */
+      authLoading = true;
+      authFetchFailed = false;
+      setButtonState();
+      var gen = ++authGeneration;
+      var abandoned = false;
+      var resolveAuth;
+      var p = new Promise(function(resolve){ resolveAuth = resolve; });
+      authPromise = p;
+      // 軟超時：5 秒未返就放開個掣（緊急密碼／手動重試照用），fetch 本身照跑，遲到清單照收
+      authSoftTimer = setTimeout(function(){
+        if(gen === authGeneration && !serverAuth){
+          authLoading = false;
+          authFetchFailed = true;
+          setButtonState();
+        }
+      }, 5000);
+      // 連線半死唔活超過 20 秒就放棄等呢轉，俾自動／手動重試開新一轉；舊 fetch 遲到會被 generation 擋走
+      authAbandonTimer = setTimeout(function(){
+        if(gen === authGeneration && authPromise === p && !serverAuth){
+          abandoned = true;
+          authPromise = null;
+          authLoading = false;
+          authFetchFailed = true;
+          authAttempts++;
+          clearAuthTimers();
+          setButtonState();
+          resolveAuth(null);
+          scheduleAuthRetry();
+        }
+      }, 20000);
+      fetch("https://xiaojian-visit-log.xiaojian-hk.workers.dev/api/auth-public", {cache:"no-store"}).then(function(r){
+        if(!r.ok) throw new Error("auth http " + r.status);
+        return r.json();
+      }).then(function(a){
+        if(gen !== authGeneration || abandoned){ resolveAuth(serverAuth); return; }
+        if(!hasUsableAuth(a)) throw new Error("empty auth list");
+        serverAuth = a;
+        authFetchFailed = false;
+        authLoading = false;
+        authAttempts = 0;
+        clearAuthTimers();
+        if(authRetryTimer){ clearTimeout(authRetryTimer); authRetryTimer = null; }
+        if(err.textContent.indexOf("網絡") === 0 || err.textContent.indexOf("載入") === 0) err.textContent = "";
+        setButtonState();
+        resolveAuth(a);
+      }).catch(function(){
+        if(gen === authGeneration && !abandoned){
+          authFetchFailed = true;
+          authLoading = false;
+          authAttempts++;
+          clearAuthTimers();
+          setButtonState();
+          scheduleAuthRetry();
+        }
+        resolveAuth(null);
+      }).then(function(){
+        if(authPromise === p) authPromise = null;
+      });
+      return p;
+    }
+    function unlock(h){
+      try{ localStorage.setItem(KEY, h); }catch(e){}
+      try{ localStorage.removeItem(OLDKEY2); localStorage.removeItem(OLDKEY1); }catch(e){}
+      if(authRetryTimer){ clearTimeout(authRetryTimer); authRetryTimer = null; }
+      clearAuthTimers();
+      gate.hidden = true;
+      window.__hkiaLocked = false;
+      window.__hkiaAuthPending = false;
+      document.documentElement.classList.remove("locked");
+      window.dispatchEvent(new Event("hkia-unlocked"));
+      trackDevice(h, serverAuth);
+    }
+    async function go(){
+      if(loginBusy) return;
+      // B3：清單載入緊嗰陣撳 Enter 淨係提示，唔清密碼、唔誤報密碼錯誤
       if(!serverAuth && authLoading){
         err.textContent = "載入中，請稍候再試";
         return;
       }
-      err.textContent = "";
-      sha256(pw.value.trim()).then(function(h){
-        var ok = false;
-        try{
-          if(serverAuth){
-            ok = isValidHash(h, serverAuth, true);
-          }else{
-            ok = (h === "0c1a70e4512ee6f78c92820756a4026ce1f93872369624f31cf206614b2e231f"); // 2026-10-19 cutover：舊密碼 3577 已刪，只留緊急密碼
-          }
-        }catch(e){
-          ok = false;
+      var entered = pw.value.trim();
+      loginBusy = true;
+      setButtonState();
+      try{
+        var h = await sha256(entered);
+        if(h === EMERGENCY_HASH){ unlock(h); return; }
+        if(!serverAuth){
+          err.textContent = "網絡連接失敗，正在重新載入密碼清單…";
+          await fetchAuth(true);
         }
-        if(ok){
-          try{ localStorage.setItem(KEY, h); }catch(e){}
-          try{ localStorage.removeItem(OLDKEY2); localStorage.removeItem(OLDKEY1); }catch(e){}
-          gate.hidden = true;
-          window.__hkiaLocked = false;
-          window.__hkiaAuthPending = false;
-          document.documentElement.classList.remove("locked");
-          window.dispatchEvent(new Event("hkia-unlocked"));
-          trackDevice(h, serverAuth); /* v169: 一次性密碼設備追蹤（v178 修：傳入 serverAuth） */
-        }else if(authFetchFailed && !serverAuth){
-          /* B2: 網絡攞唔到密碼 list，唔係密碼錯 */
+        if(serverAuth && isValidHash(h, serverAuth, true)){
+          unlock(h);
+        }else if(!serverAuth){
           err.textContent = "網絡連接失敗，請檢查網絡後再試";
           pw.focus();
         }else{
           err.textContent = "密碼錯誤或已過期";
           pw.value = ""; pw.focus();
         }
-      }).catch(function(){
-        err.textContent = "密碼錯誤或已過期";
-        pw.value = ""; pw.focus();
-      });
+      }catch(e){
+        err.textContent = "網絡連接失敗，請檢查網絡後再試";
+        pw.focus();
+      }finally{
+        loginBusy = false;
+        setButtonState();
+      }
     }
-    document.getElementById("gateGo").addEventListener("click", go);
-    pw.addEventListener("keydown", function(e){ if(e.key === "Enter") go(); });
-    setTimeout(function(){ pw.focus(); }, 300);
+    // 無論開頁鎖唔鎖都 setup 好 handler；之後重新鎖定即刻攞清單，個閘唔會死
+    if(gateGoBtn) gateGoBtn.addEventListener("click", go);
+    if(pw) pw.addEventListener("keydown", function(e){ if(e.key === "Enter") go(); });
+    window.addEventListener("hkia-relock", function(){
+      gate.hidden = false;
+      serverAuth = null;
+      authFetchFailed = false;
+      authAttempts = 0;
+      fetchAuth(true);
+      setButtonState();
+      if(pw) setTimeout(function(){ pw.focus(); }, 200);
+    });
+    if(window.__hkiaLocked){
+      gate.hidden = false;
+      fetchAuth(false);
+      setButtonState();
+      if(pw) setTimeout(function(){ pw.focus(); }, 300);
+    }else{
+      gate.hidden = true;
+      setButtonState();
+    }
   }
   if(document.readyState === "loading"){
     document.addEventListener("DOMContentLoaded", initGate);
@@ -592,7 +692,7 @@ try{(function(){
   if(o==='Android'){var mm=ua.match(/Android[\s\d.]+;\s*([^;)\)]+)/);if(mm)model=mm[1].trim();}
   fetch('https://xiaojian-visit-log.xiaojian-hk.workers.dev/log',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({browser:b,os:o,model:model,page:location.pathname,device:did})
+    body:JSON.stringify({browser:b,os:o,model:model,page:location.pathname,device:did,source:'main'})
   }).catch(function(){});
 })();}catch(e){}
 </script>
