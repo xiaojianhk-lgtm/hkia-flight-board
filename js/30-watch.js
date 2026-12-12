@@ -831,8 +831,13 @@
         if(watchChanged && !w.silent){
           try{ pushWatchAdd("flight", parts[0], w.date, w.seenBay, parts[1] || it.typ, true, w.sdate); }catch(e){}
         }
-        /* M8：已飛／已取消就自動刪 watch，唔好留 pill，唔好再誤彈（拖機轉 bay） */
-        var done = !!it.f.cancelled || (it.f.ata && it.f.ata !== "—") || (it.f.atd && it.f.atd !== "—");
+        /* M8：已完成／已取消就自動刪 watch，唔好留 pill，唔好再誤彈（拖機轉 bay）。
+           完成分方向（2026-12-12 真數據核實）：到港 ata 落地嗰刻已有，要 At gate
+           先算完成，唔係落地即刪、到閘前轉 bay 唔通知；離港 ata 係實際起飛時間。
+           atd 欄數據從不產出，唔再用。 */
+        var done = !!it.f.cancelled || (it.typ === "arrival"
+          ? /^At gate/.test(it.f.status_raw || "")
+          : (it.f.ata && it.f.ata !== "—"));
         if(done){
           delete flightWatches[fid];
           changed = true;
@@ -910,7 +915,8 @@
           }
         });
         if(show.length){
-          var sig = show.join("、");
+          /* sig 帶日期跨日失效：唔係今日收起雷暴警告，幾星期後再出同名警告都俾舊標記擋住 */
+          var sig = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10) + "|" + show.join("、");
           var dismissed = "";
           try{ dismissed = localStorage.getItem(HKOWARN_DISMISS_KEY) || ""; }catch(e){}
           if(dismissed === sig){ el.style.display = "none"; setBarH(); return; }
