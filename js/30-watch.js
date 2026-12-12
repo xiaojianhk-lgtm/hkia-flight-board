@@ -260,9 +260,13 @@
       /* M7：guard dateIdx 越界，攞唔到有效日期就唔 arm */
       var armDate = (DB && DB.dates && dateIdx >= 0 && dateIdx < DB.dates.length) ? DB.dates[dateIdx] : "";
       if(!armDate){ if(!silent) showToast("數據載入緊，稍後再試"); return false; }
+      /* 2026-12-13：silent 只准升級唔准降格——手動正式關注（BAY+）一律非靜默，
+         之前 @ 靜默關注過都要開通推送；@ 重 arm 唔可以將正式關注降格做靜默，
+         唔係之後 disarm 刪唔走伺服器嗰份，留孤兒 watch 繼續推。 */
+      var _prevBaySilent = watchBays[bay] ? !!watchBays[bay].silent : null;
       if(!watchBays[bay]) watchBays[bay] = {seen:{}};
       watchBays[bay].seen = {};
-      watchBays[bay].silent = !!silent;
+      watchBays[bay].silent = !silent ? false : (_prevBaySilent === null ? true : _prevBaySilent);
       watchBays[bay].date = armDate;
       /* H6：快照覆蓋同檢查一樣嘅範圍（armDate ±1 日），唔係淨係 armDate 嗰日——
          跨午夜航班 arm 嗰刻已經喺 bay，但 effDate 係隔籬日，唔 snapshot 就會即刻誤報 */
@@ -784,15 +788,18 @@
       }
       return false;
     }
-    /* 重 arm 同一實例：保留 rem／auto／silent（同其他舊欄位），淨更新 bay 快照＋日期；
+    /* 重 arm 同一實例：保留 rem／auto（同其他舊欄位），淨更新 bay 快照＋日期；
        手動 arm 唔再洗走 auto——刪備註嗰陣靠 auto 判斷，洗走咗會留低孤兒關注，
-       保留先至同「備註自動關注」語意一致。 */
+       保留先至同「備註自動關注」語意一致。
+       silent 只准升級唔准降格（2026-12-13）：手動正式關注一律非靜默開通推送
+       （之前 @ 靜默關注過都升級）；@ 重 arm 保留原旗標，唔降格正式關注。 */
     var entry = {};
     if(exist){ Object.keys(exist).forEach(function(k2){ entry[k2] = exist[k2]; }); }
     entry.seenBay = bay;
     entry.date = effTarget;
     entry.sdate = newSdate;
-    if(!exist) entry.silent = !!silent;
+    if(!silent) entry.silent = false;
+    else if(!exist) entry.silent = true;
     if(existKey && existKey !== key) delete flightWatches[existKey];
     flightWatches[key] = entry;
     saveFlightWatch();
