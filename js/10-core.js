@@ -106,6 +106,12 @@ function fetchDataJson(){
     }catch(e){}
     try{ showToast("已隱藏 " + opId(f)); }catch(e){}
   }
+  /* Batch5：還原全部已隱藏已取消航班（列表底低調細掣調用）；回傳還原班數 */
+  function unhideAllFlights(){
+    var n = Object.keys(HIDDEN).length;
+    if(n){ HIDDEN = {}; saveHidden(); }
+    return n;
+  }
   function watchKey(typ, f){
     /* key 用航班自己嘅原定日期（_sdate，getLists 掃嗰陣記低），唔係而家睇緊邊頁：
        延誤跨日嗰陣，同一航班編號會喺唔同日出現兩行，舊寫法兩行撞同一個 key，
@@ -409,13 +415,18 @@ function fetchDataJson(){
      喺每個 M12 覆寫點（新數據取代舊 DB 之前）調用，改新數據 in-place。 */
   function mergeOldEst(d){
     if(!DB || !d || !d.days) return;
-    var oldMap = {};
+    /* Batch5：舊 est 只填新數據 est 係 — 嘅位，永遠唔蓋新 est；
+       同日同方向同編號有多班（key 撞）嗰陣分唔清邊班打邊班，兩邊都唔套用，
+       免得 A 班嘅舊 est 冚咗 B 班；已取消航班唔復活舊 est。 */
+    var oldMap = {}, oldSeen = {}, newCount = {};
     var od = DB.days || {};
     Object.keys(od).forEach(function(date){
       ["arrival", "departure"].forEach(function(tk){
         (od[date][tk] || []).forEach(function(f){
-          if(f && f.est && f.est !== "—" && f.flight_id){
-            oldMap[date + "|" + tk + "|" + f.flight_id] = [f.est, f.est_date || ""];
+          if(f && f.flight_id){
+            var k = date + "|" + tk + "|" + f.flight_id;
+            if(oldSeen[k]){ delete oldMap[k]; } /* 撞 key：邊班都唔套用 */
+            else { oldSeen[k] = 1; if(f.est && f.est !== "—") oldMap[k] = [f.est, f.est_date || ""]; }
           }
         });
       });
@@ -423,8 +434,20 @@ function fetchDataJson(){
     Object.keys(d.days || {}).forEach(function(date){
       ["arrival", "departure"].forEach(function(tk){
         (d.days[date][tk] || []).forEach(function(f){
-          if(f && f.est === "—" && f.ata === "—" && f.flight_id){
-            var oe = oldMap[date + "|" + tk + "|" + f.flight_id];
+          if(f && f.flight_id){
+            var k = date + "|" + tk + "|" + f.flight_id;
+            newCount[k] = (newCount[k] || 0) + 1;
+          }
+        });
+      });
+    });
+    Object.keys(d.days || {}).forEach(function(date){
+      ["arrival", "departure"].forEach(function(tk){
+        (d.days[date][tk] || []).forEach(function(f){
+          if(f && f.est === "—" && f.ata === "—" && !f.cancelled && f.flight_id){
+            var k = date + "|" + tk + "|" + f.flight_id;
+            if(newCount[k] !== 1) return;
+            var oe = oldMap[k];
             if(oe){ f.est = oe[0]; f.est_date = oe[1]; }
           }
         });
@@ -535,7 +558,7 @@ function fetchDataJson(){
       var em = toMin(f.est), sm = toMin(f.eta);
       if(em === 99999 || sm === 99999) return false;
       var diff = em - sm;
-      var etaD = f.eta_date || f._sdate, estD = f.est_date || etaD;
+      var etaD = f._sdate, estD = f.est_date || etaD;
       if(etaD && estD && etaD !== estD){
         var dayDiff = Math.round((new Date(estD+"T00:00:00") - new Date(etaD+"T00:00:00")) / 86400000);
         if(!isNaN(dayDiff)) diff += dayDiff * 1440;
@@ -562,8 +585,8 @@ function fetchDataJson(){
     g.arr.forEach(function(f){ items.push({sk:skDate(f, fdate, false), typ:'arrival', f:f}); });
     g.dep.forEach(function(f){ items.push({sk:skDate(f, fdate, true), typ:'departure', f:f}); });
     items.sort(function(a,b){ return a.sk-b.sk; });
-    /* 關注頁模式／星掣：淨顯示關注航班／關注 bay／有備註嘅航班 */
-    if(window.__WATCH_ONLY || starOnly){
+    /* 星掣：淨顯示關注航班／關注 bay／有備註嘅航班 */
+    if(starOnly){
       items = items.filter(function(it){ return isStarFlight(it.typ, it.f); });
     }
     /* 變動掣（T1M，2026-12-08，跟後備站）：淨顯示有變動又未完嘅航班；主頁冇呢個掣，唔會入呢度 */
@@ -585,13 +608,11 @@ function fetchDataJson(){
     if(!isDep) return m;
     return f && f.cargo ? m - 65 : m - 50;
   }
-  /* 有效時間嘅日期（ata/atd/est 有 date 就用佢） */
+  /* 有效時間嘅日期（ata/est 有 date 就用佢；數據唔產出 atd／eta_date，Batch5 已清走嗰啲分支） */
   function effDate(f){
     var t = eff(f);
     if(t === f.ata && f.ata_date) return f.ata_date;
     if(t === f.est && f.est_date) return f.est_date;
-    if(t === f.eta && f.eta_date) return f.eta_date;
-    if(t === f.atd && f.atd_date) return f.atd_date;
     return null;
   }
   /* 原定同實際唔同日，顯示原定嘅 DD（單行並排） */
@@ -689,13 +710,13 @@ function fetchDataJson(){
     /* 時間變動（離港）／延誤（到港） */
     if(f.est && f.est !== "—" && f.eta && f.eta !== "—" && f.est !== f.eta){
       var m1 = toMin(f.eta), m2 = toMin(f.est), dd = m2 - m1;
-      /* 跨日延誤：用埋日期計（est_date 有就用佢；原定日期用 eta_date，冇就用 _sdate）；
+      /* 跨日延誤：用埋日期計（est_date 有就用佢；原定日期用 _sdate）；
          est_date 空 = API 冇寫日期 = 同日（API 只會喺跨日嗰陣寫日期，例如 "Est at 05:00 (29/11/2026)"），
          所以 estD 預設用 etaD，唔兜圈。完全冇日期資料（_sdate 都冇）先用返 ±720 分鐘兜圈。
          舊寫法 est_date 空就兜圈，同日延超過 12 小時會倒轉計成提早
          （DL087：07:40 → 同日 21:30 應為延誤 830 分鐘，舊算法計成提早 610 分鐘；
           CX361：11:30 → 翌日 01:02 應為延誤 812 分鐘，舊算法計成提早 628 分鐘） */
-      var etaD = f.eta_date || f._sdate, estD = f.est_date || etaD;
+      var etaD = f._sdate, estD = f.est_date || etaD;
       if(etaD && estD && etaD !== estD){
         var dayDiff = Math.round((new Date(estD+"T00:00:00") - new Date(etaD+"T00:00:00")) / 86400000);
         dd += dayDiff * 1440;
@@ -776,13 +797,15 @@ function fetchDataJson(){
     var w = WATCH[watchKey(typ, f)];
     var note = w ? (w.note || "") : "";
     var bay = manualStand(typ, f) || f.stand || "—";
-    /* 日期：DD/MM/YYYY（用緊睇嗰日） */
-    var dstr = (DB && DB.dates && DB.dates[dateIdx]) || "";
+    /* 日期：DD/MM/YYYY，用航班實際日期（effDate：ata_date／est_date），
+       冇就用原定日期 _sdate，最後先跌返而家睇緊嗰日 tab（Batch5：唔好用 tab 日期冒充航班日期） */
+    var dstr = effDate(f) || f._sdate || (DB && DB.dates && DB.dates[dateIdx]) || "";
     var dp = dstr.split("-");
     var dateline = dp.length === 3 ? dp[2] + "/" + dp[1] + "/" + dp[0] : dstr;
-    /* 時間：有 ATA 用 ATA，有 EST 用 ETA（到港）／ETD（離港），得 STA 用 STA/STD */
+    /* 時間：有實際時間用 ATA（到港）／ATD（離港，ata 欄離港即實際起飛），
+       有 EST 用 ETA（到港）／ETD（離港），得 STA 用 STA/STD */
     var tm, tlabel;
-    if(f.ata && f.ata !== "—"){ tm = f.ata; tlabel = "ATA"; }
+    if(f.ata && f.ata !== "—"){ tm = f.ata; tlabel = typ === "arrival" ? "ATA" : "ATD"; }
     else if(f.est && f.est !== "—"){ tm = f.est; tlabel = typ === "arrival" ? "ETA" : "ETD"; }
     else { tm = f.eta || "—"; tlabel = typ === "arrival" ? "STA" : "STD"; }
     var txt = dateline + "\n" + opId(f) + " (" + bay + " / " + tlabel + " " + tm + ")";

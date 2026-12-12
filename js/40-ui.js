@@ -167,7 +167,7 @@
       }
     }
   });
-  /* 關注中卡片（2026-11-30，T1M）：撳 chip 入面嘅 ✕ 即取消關注；主頁冇 #watchCard，呢段唔會觸發 */
+  /* 關注中卡片：撳 chip 入面嘅 ✕ 即取消關注（主頁＋T1M 都有 #watchCard） */
   var _watchCard = $("watchCard");
   if(_watchCard) _watchCard.addEventListener("click", function(e){
     var t = e.target;
@@ -189,15 +189,10 @@
       render();
     }
   });
-  /* 客/貨兩段式切換（nld.html 冇呢粒掣，佢強制貨運模式） */
+  /* 客/貨兩段式切換（T1M 冇呢粒掣，留喺預設；nld 頁已刪，Batch5 清走強制貨運殘留） */
   (function(){
     var seg = $("modeSeg");
-    if(!seg){
-      // nld.html：冇掣，強制貨運；T1M 刪咗篩選行（2026-11-18），留喺預設客機，唔好轉貨運
-      if(typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES) return;
-      hideCargo = false; hidePax = true;
-      return;
-    }
+    if(!seg) return;
     function setMode(m){
       if(typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES) return; /* MED-23：T1M 切貨機無效，停留喺預設名單 */
       var isCargo = (m === "cargo");
@@ -530,24 +525,6 @@
     swipedAt = Date.now();
     var it = lastItems[+row.getAttribute("data-k")];
     if(!it) return;
-    /* 關注頁：左滑取消關注（唔做巡視標記） */
-    if(window.__WATCH_ONLY && dx < 0){
-      try{
-        var fidU = opId(it.f).toUpperCase();
-        var _miU = function(w){ return w && (!w.sdate || !it.f._sdate || w.sdate === it.f._sdate); };
-        var fwKeyU = (typeof flightWatches !== "undefined" && _miU(flightWatches[fidU]) && fidU) || (typeof flightWatches !== "undefined" && _miU(flightWatches[fidU + "|" + it.typ]) && fidU + "|" + it.typ);
-        if(fwKeyU && typeof disarmFlightWatch === "function"){
-          disarmFlightWatch(fwKeyU);
-          showToast("已取消關注 " + fidU, true);
-          suppressUntil = Date.now() + 800;
-          tapTimes.length = 0;
-          render();
-          return;
-        }
-      }catch(err){}
-      /* 唔係直接關注嘅航班（bay／備註），左滑無效 */
-      return;
-    }
     var lvl = inspLevel(it.typ, it.f);
     var want = Math.max(0, Math.min(2, lvl + (dx < 0 ? 1 : -1)));
     if(want === lvl) return;
@@ -700,7 +677,7 @@
       ptrHide();
     }
   }, {passive:true});
-  /* H2：fetchDataJson() 唔支援 signal／timeout（10-core.js 唔改得），用 Promise.race 做逾時；
+  /* H2：fetchDataJson() 本身冇 timeout，用 Promise.race 做逾時；
      逾時只係唔再等，底層 fetch 之後完成亦唔會寫 DB，唔會倒退數據 */
   var BOOT_LOAD_TIMEOUT_MS = 15000;
   function fetchDataJsonTimeout(ms){
@@ -724,14 +701,12 @@
           DB = d;
           var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
-          if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
           if(!hadDB){
             /* 首次載入成功：畫出嚟＋停返時間線（同 bootLoad 成功嗰套一樣） */
             render();
             if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             if(watchCount() || flightWatchCount()){
               checkBayWatch(); checkFlightWatch();
-              if(typeof showWatchPill === "function") showWatchPill();
             }
             flushAlerts();
           }else{
@@ -874,16 +849,13 @@
     syncThemeUI();
   });
 
-  /* 關於（watch.html 冇關於掣，defensive） */
+  /* 關於 */
   var overlay = $("aboutOverlay");
   var abBtn = $("aboutBtn");
   if(abBtn && overlay) abBtn.addEventListener("click", function(){ overlay.classList.add("open"); });
   var abClose = $("aboutClose");
   if(abClose && overlay) abClose.addEventListener("click", function(){ overlay.classList.remove("open"); });
   if(overlay) overlay.addEventListener("click", function(e){ if(e.target===overlay) overlay.classList.remove("open"); });
-  /* 關注頁返回掣 */
-  var bkBtn = $("backBtn");
-  if(bkBtn) bkBtn.addEventListener("click", function(){ location.href = "./hkiaflight.html"; });
 
   window.addEventListener("resize", function(){
     setBarH();
@@ -922,7 +894,6 @@
       /* 還原提醒：同上次見過嘅比較，有新航班入 bay 就彈 banner */
       if(watchCount() || flightWatchCount()){
         checkBayWatch(); checkFlightWatch();
-        showWatchPill();
       }
       flushAlerts();
     })
@@ -1024,7 +995,6 @@
             var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at);
             checkStale(d.generated_at);
             if(typeof buildDates==="function") buildDates();
-            if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：見 doPullRefresh */
             if(!detailKey && !noteEditingKey && document.activeElement !== q && !overlay.classList.contains("open")){
               render();
               if(typeof scrollToEightAbove === "function") scrollToEightAbove();
@@ -1048,7 +1018,6 @@
           $("headTs").textContent = headTsText(d.generated_at);
           checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates();
-          if(typeof window.applyNldFilter==="function") window.applyNldFilter(); /* SEV-5：nld 先過濾＋注入 bay 再 render；主頁冇呢個 function，完全唔影響 */
           /* Batch4 第17項：fetch 之前 check 過 guard 唔夠——等數據期間用戶
              可能啱啱開咗詳情／打緊備註／搜尋緊，render 前要再 check 一次，
              唔係會重畫抹走未存備註。DB 照更新，畫面等用戶閂咗先跟。 */

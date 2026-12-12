@@ -1,5 +1,5 @@
 /* HKIA Flight Board PWA service worker */
-var CACHE = "hkia-v310";
+var CACHE = "hkia-v311";
 var ASSETS = [
   "./hkiaflight.html",
   "./t1m.html",
@@ -13,7 +13,8 @@ var ASSETS = [
   "./js/10-core.js",
   "./js/20-render.js",
   "./js/30-watch.js",
-  "./js/40-ui.js"
+  "./js/40-ui.js",
+  "./js/50-reg.js"
 ];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
@@ -32,9 +33,26 @@ self.addEventListener("activate", function(e){
 self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
   var url = new URL(e.request.url);
-  // data.json 永遠行 network（要新鮮）；auth.json 已改用 Worker API，唔再經呢度
+  // data.json 行 network 要新鮮；成功就存一份入 cache（key 去 query，唔理 ?_= cache-buster），
+  // 離線／網絡失敗先跌返呢份最後成功數據。Batch5 之前淨係 catch 嗰陣 caches.match，
+  // 但 data.json 從來冇入過 cache（ASSETS 冇、generic 路徑又排除 ?_= 同跨域），
+  // 離線後備係死路——而家修通。唔同來源（主 Worker／raw／T1M Worker）各自一個 key，唔互相冚。
   if(url.pathname.endsWith("data.json")){
-    e.respondWith(fetch(e.request).catch(function(){ return caches.match(e.request); }));
+    var dataKey = url.origin + url.pathname;
+    e.respondWith(
+      fetch(e.request).then(function(resp){
+        if(resp.ok){
+          var copy = resp.clone();
+          e.waitUntil(caches.open(CACHE).then(function(c){ return c.put(dataKey, copy); }).catch(function(){}));
+        }
+        return resp;
+      }).catch(function(){
+        return caches.match(dataKey).then(function(hit){
+          if(hit) return hit;
+          throw new Error("data.json offline, no cache");
+        });
+      })
+    );
     return;
   }
   /* 跨域 API（天文台 warnsum／rhrread 等）永遠行 network，唔入 cache：

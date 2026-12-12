@@ -19,15 +19,12 @@ function regLoadData(){
     return d;
   }catch(e){ _regCache = null; _regCacheLoaded = true; return null; }
 }
-function regFmtDate(dt){
-  return dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2);
-}
 /* 對位：用航班自己嘅原定日期（f._sdate，getLists 掃嗰陣記低）＋方向＋航班編號（去空格大寫）；
    冇 _sdate 先跌返而家睇緊嗰日 tab 嘅日期。延誤過午夜顯示去咗下一日 tab，
    key 仍然對返匯入嗰日（原定日期），機尾號唔會消失。
    同一日同編號同方向有多班（極少），就用班機顯示時間最近嗰個。
    時間只認 HH:MM（00–23:00–59），唔啱格式當無效時間；比對嗰陣用班機全部
-   已知時間（eta／est／ata／atd）取最近距離，唔淨係靠 eff 一個值。 */
+   已知時間（eta／est／ata）取最近距離，唔淨係靠 eff 一個值。 */
 function regToMin(t){
   var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t || "");
   return m ? (+m[1]) * 60 + (+m[2]) : 99999;
@@ -42,7 +39,7 @@ function regFor(typ, f){
     var arr = data[date] && data[date][key];
     if(!arr || !arr.length) return null;
     if(arr.length === 1) return arr[0];
-    var cands = [eff(f), f.eta, f.est, f.ata, f.atd].map(regToMin).filter(function(v){ return v !== 99999; });
+    var cands = [eff(f), f.eta, f.est, f.ata].map(regToMin).filter(function(v){ return v !== 99999; });
     if(!cands.length) return arr[0];
     var best = arr[0], bd = 1e9;
     for(var i = 0; i < arr.length; i++){

@@ -78,7 +78,7 @@
       html += "<tr class='nowline'><td colspan='6'><div class='nl'><span>"+esc(nowLabel)+"</span></div></td></tr>";
     }
     /* M1：搜尋零結果時，睇下其他日期 tab 有冇（提示＋一撳跳轉；搜尋本身維持只限當前 tab） */
-    if(!list.length && query && !window.__WATCH_ONLY && DB && DB.dates){
+    if(!list.length && query && DB && DB.dates){
       var curDi = dateIdx, hintDates = [];
       for(var hd=0; hd<DB.dates.length; hd++){
         if(hd === curDi) continue;
@@ -95,7 +95,19 @@
         html += "<tr class='xrow'><td colspan='6'><span style='color:var(--muted)'>" + htxt + "</span> " + hbtns + "</td></tr>";
       }
     }
+    /* Batch5：有已隱藏已取消航班嗰陣，列表底出低調細掣還原（冇隱藏就乜都唔出） */
+    var _hiddenN = 0;
+    try{ _hiddenN = Object.keys(HIDDEN).length; }catch(e){}
+    if(_hiddenN){
+      html += "<tr class='xrow'><td colspan='6'><button data-unhideall='1' style='background:none;border:none;color:var(--muted);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:10px;cursor:pointer;'>還原已隱藏取消航班（" + _hiddenN + "）</button></td></tr>";
+    }
     $("rows").innerHTML = html;
+    var _ub = document.querySelector("#rows [data-unhideall]");
+    if(_ub) _ub.addEventListener("click", function(){
+      var n = (typeof unhideAllFlights === "function") ? unhideAllFlights() : 0;
+      render();
+      if(n && typeof showToast === "function") showToast("已還原 " + n + " 班已隱藏航班");
+    });
 
     /* 同一班機有兩行（延誤跨日）嗰陣會有兩個輸入框：逐個掛 Enter 監聽，撳 Enter 嗰陣傳返嗰個輸入框，等 commitNote 讀啱格 */
     var nis = document.querySelectorAll("#rows input.noteinput");
@@ -131,7 +143,7 @@
     try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
     /* 變動掣（2026-12-08，T1M）：每次 render 更新 ! 掣狀態＋數字章；主頁冇 #chgBtn，函數會即刻 return，唔影響主頁 */
     try{ if(typeof updateChgBtn === "function") updateChgBtn(); }catch(e){}
-    /* 關注中卡片（2026-11-30，T1M）：每次 render 更新卡片；主頁冇 #watchCard，函數會即刻 return，唔影響主頁 */
+    /* 關注中卡片：每次 render 更新卡片（主頁＋T1M 都有 #watchCard） */
     try{ if(typeof updateWatchCard === "function") updateWatchCard(); }catch(e){}
     /* 搜尋框班數（2026-11-23）：獨立元素顯示而家呢日到港／離港班數（跟返現行篩選＋搜尋字串；唔係 placeholder，所以打字嗰陣都唔會隱藏） */
     try{
