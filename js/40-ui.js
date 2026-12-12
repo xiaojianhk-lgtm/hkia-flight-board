@@ -302,7 +302,17 @@
           try{ actEl.disabled = true; }catch(e){}
           /* Batch2 A：傳齊方向＋sdate 釘死顯示緊嗰個實例，唔掃三日估 */
           var ap = armFlightWatch(fid, false, {typ: it2.typ, sdate: it2.f._sdate || (DB && DB.dates ? DB.dates[dateIdx] : "")});
-          if(ap && typeof ap.then === "function") ap.then(function(){ followBusy.release(); }, function(){ followBusy.release(); });
+          if(ap && typeof ap.then === "function") ap.then(function(ok){
+            followBusy.release();
+            /* 2026-12-13：arm 成功後即刻更新個掣，唔等下一次 render——
+               備註面板開住嗰陣（noteEditingKey 有值）armFlightWatchFromDB 會跳過 render 免抹走未保存備註，
+               個掣就會停喺「關注」兼 disabled，用戶以為冇反應，要撳第二度先變「已關注」。
+               淨改個掣本身，唔 render，唔會抹備註字；arm 失敗就解返鎖等用戶再試（失敗原因已有 toast 講明）。 */
+            try{
+              actEl.disabled = false;
+              if(ok){ actEl.textContent = "已關注"; actEl.style.setProperty("border-color", "var(--accent2)"); actEl.style.setProperty("color", "var(--accent2)"); }
+            }catch(e){}
+          }, function(){ followBusy.release(); try{ actEl.disabled = false; }catch(e){} });
           else { followBusy.release(); render(); }
         }
       }
