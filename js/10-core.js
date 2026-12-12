@@ -49,6 +49,21 @@ function fetchDataJson(){
     try{
       var w = JSON.parse(localStorage.getItem(WATCH_KEY));
       if(!w || typeof w !== "object" || Array.isArray(w)) w = {};
+      /* Batch2 E：舊無日期 ack key（ack|方向|航班）永不過期，會壓住之後日子嘅紅。
+         載入時改寫做 ack|今日|方向|航班——保留今日已讀唔突然返紅，之後按日過期清理。 */
+      var _todayAck = new Date(Date.now() + 8*3600*1000).toISOString().slice(0, 10);
+      Object.keys(w).forEach(function(k){
+        var mAck = /^ack\|(arrival|departure)\|(.+)$/.exec(k);
+        if(mAck && w[k] && typeof w[k] === "object"){
+          var nkAck = "ack|" + _todayAck + "|" + mAck[1] + "|" + mAck[2];
+          if(!w[nkAck]) w[nkAck] = w[k];
+          else{
+            if(!w[nkAck].ackStand && w[k].ackStand) w[nkAck].ackStand = w[k].ackStand;
+            if(!w[nkAck].ackEst && w[k].ackEst) w[nkAck].ackEst = w[k].ackEst;
+          }
+          delete w[k];
+        }
+      });
       Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !w[k].insp && !w[k].ackStand && !w[k].ackEst)) delete w[k]; });
       return w;
     }catch(e){ return {}; }
@@ -75,7 +90,9 @@ function fetchDataJson(){
     HIDDEN[watchKey(typ, f)] = 1; saveHidden();
     try{
       var fid = opId(f).toUpperCase();
-      var fwKey = (typeof flightWatches !== "undefined" && flightWatches[fid] && fid) || (typeof flightWatches !== "undefined" && flightWatches[fid + "|" + typ] && fid + "|" + typ);
+      /* Batch2 A：淨 disarm 顯示緊嗰個實例（sdate 對得上先），唔誤刪另一日 watch */
+      var _matchInst = function(w){ return w && (!w.sdate || !f._sdate || w.sdate === f._sdate); };
+      var fwKey = (typeof flightWatches !== "undefined" && _matchInst(flightWatches[fid]) && fid) || (typeof flightWatches !== "undefined" && _matchInst(flightWatches[fid + "|" + typ]) && fid + "|" + typ);
       if(fwKey && typeof disarmFlightWatch === "function") disarmFlightWatch(fwKey);
     }catch(e){}
     try{ showToast("已隱藏 " + opId(f)); }catch(e){}
@@ -94,7 +111,13 @@ function fetchDataJson(){
   function manualStand(typ, f){ var w = WATCH[watchKey(typ, f)]; return (w && w.stand) || ""; }
   /* 已讀確認（T1M 專用，2026-12-08，跟後備站；主頁唔用呢幾個函數，主頁紅色邏輯照舊 inline）。
      T1M 冇到港時間紅（主 repo 冇 ARR_TIME_RED_MIN），所以 changeRed.time 淨係離港先計。 */
-  function ackKey(typ, f){ try{ return "ack|" + typ + "|" + opId(f); }catch(e){ return ""; } }
+  function ackKey(typ, f){
+    /* Batch2 E：ack 後備 key 帶 sdate（原定日期），唔再跨日壓紅；冇 _sdate 跌返頁面日期 */
+    try{
+      var d = (f && f._sdate) || (DB && DB.dates && DB.dates[dateIdx]) || "";
+      return d ? ("ack|" + d + "|" + typ + "|" + opId(f)) : "";
+    }catch(e){ return ""; }
+  }
   function ackEntry(typ, f){
     try{
       var w = WATCH[watchKey(typ, f)];
@@ -145,7 +168,7 @@ function fetchDataJson(){
   function setInspLevel(typ, f, lvl){
     var k = watchKey(typ, f), w = WATCH[k];
     if(lvl > 0){ if(!w) w = WATCH[k] = {}; w.insp = lvl; }
-    else if(w){ delete w.insp; if(!w.note && !w.stand) delete WATCH[k]; }
+    else if(w){ delete w.insp; if(!w.note && !w.stand && !w.ackStand && !w.ackEst) delete WATCH[k]; }
     saveWatch();
   }
   /* 泊位區（S/N/W/R/X1-8，數字歸R組；冇泊位返 ""） */
@@ -362,7 +385,9 @@ function fetchDataJson(){
     var removed = false;
     Object.keys(WATCH).forEach(function(k){
       var m = /^(\d{4}-\d{2}-\d{2})\|/.exec(k);
-      if(m && m[1] < earliest){ delete WATCH[k]; removed = true; }
+      /* Batch2 E：ack|<sdate>|... 早過窗口首日一併清走 */
+      var mAck = /^ack\|(\d{4}-\d{2}-\d{2})\|/.exec(k);
+      if((m && m[1] < earliest) || (mAck && mAck[1] < earliest)){ delete WATCH[k]; removed = true; }
     });
     if(removed) saveWatch();
   }
@@ -458,7 +483,13 @@ function fetchDataJson(){
     var fid = "";
     try{ fid = opId(f).toUpperCase(); }catch(e){}
     /* 1. 航班關注（@ 或 +） */
-    try{ if(typeof flightWatches !== "undefined" && (flightWatches[fid] || flightWatches[fid + "|" + typ])) return true; }catch(e){}
+    try{
+      if(typeof flightWatches !== "undefined"){
+        var _w1 = flightWatches[fid], _w2 = flightWatches[fid + "|" + typ];
+        var _mi = function(w){ return w && (!w.sdate || !f._sdate || w.sdate === f._sdate); };
+        if(_mi(_w1) || _mi(_w2)) return true;
+      }
+    }catch(e){}
     /* 2. Bay 關注：而家個 bay 喺 watch list 入面 */
     try{
       if(typeof watchBays !== "undefined"){
@@ -617,7 +648,10 @@ function fetchDataJson(){
     var wk = watchKey(typ, f), w = WATCH[wk];
     var note = w ? (w.note || "") : "";
     if(noteEditingKey === wk){
-      var fwFid = opId(f).toUpperCase(), fwOn = !!(typeof flightWatches !== "undefined" && (flightWatches[fwFid] || flightWatches[fwFid + "|" + typ]));
+      var fwFid = opId(f).toUpperCase();
+      /* Batch2 A：詳情掣「已關注」淨計顯示緊嗰個實例；另一日 watch 唔當呢班已關注 */
+      var _fwMi = function(w){ return w && (!w.sdate || !f._sdate || w.sdate === f._sdate); };
+      var fwOn = !!(typeof flightWatches !== "undefined" && (_fwMi(flightWatches[fwFid]) || _fwMi(flightWatches[fwFid + "|" + typ])));
       var followBtn = "";
       if(!window.__T1M_NO_WATCH){
         followBtn = "<button class='nbtn' data-act='flight-follow' style='padding:6px 12px;font-size:13px;" + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>";

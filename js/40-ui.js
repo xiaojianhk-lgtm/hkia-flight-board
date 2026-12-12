@@ -294,7 +294,10 @@
       else if(act === "ack-change" && it2){ if(typeof ackChange === "function") ackChange(it2.typ, it2.f); render(); }
       else if(act === "flight-follow" && it2){
         var fid = opId(it2.f).toUpperCase();
-        var fwKey = (typeof flightWatches !== "undefined" && flightWatches[fid] && fid) || (typeof flightWatches !== "undefined" && flightWatches[fid + "|" + it2.typ] && fid + "|" + it2.typ);
+        /* Batch2 A：disarm 只可以 disarm 顯示緊嗰個實例（sdate 對得上先）；
+           另一日 watch 唔喺呢度取消，撳關注會俾覆寫保護拒絕＋toast 講明。 */
+        var _miF = function(w){ return w && (!w.sdate || !it2.f._sdate || w.sdate === it2.f._sdate); };
+        var fwKey = (typeof flightWatches !== "undefined" && _miF(flightWatches[fid]) && fid) || (typeof flightWatches !== "undefined" && _miF(flightWatches[fid + "|" + it2.typ]) && fid + "|" + it2.typ);
         if(fwKey){ disarmFlightWatch(fwKey); render(); }
         else if(followBusy.isBusy()){
           /* M22：arm 緊嗰陣再撳唔做嘢，唔好重複 arm */
@@ -302,7 +305,8 @@
           /* M22：armFlightWatch 係異步（先拉新數據）；arm 成功嗰陣佢內部 render 一次，外層唔再 render（免閃爍） */
           followBusy.acquire();
           try{ actEl.disabled = true; }catch(e){}
-          var ap = armFlightWatch(fid);
+          /* Batch2 A：傳齊方向＋sdate 釘死顯示緊嗰個實例，唔掃三日估 */
+          var ap = armFlightWatch(fid, false, {typ: it2.typ, sdate: it2.f._sdate || (DB && DB.dates ? DB.dates[dateIdx] : "")});
           if(ap && typeof ap.then === "function") ap.then(function(){ followBusy.release(); }, function(){ followBusy.release(); });
           else { followBusy.release(); render(); }
         }
@@ -440,6 +444,8 @@
         });
         if(!subRes.ok) throw new Error("伺服器拒絕訂閱（" + subRes.status + "）");
         setMsg("✅ 已啟用"); btn.textContent = "🔔 推送已啟用";
+        /* Batch2 C：訂閱成功後補送現有本地 watches 去伺服器 */
+        try{ if(window.__hkiaResyncWatches) window.__hkiaResyncWatches(); }catch(e){}
       }catch(e){ setMsg("失敗：" + (e.message || e)); }
     });
     (async function(){
@@ -528,7 +534,8 @@
     if(window.__WATCH_ONLY && dx < 0){
       try{
         var fidU = opId(it.f).toUpperCase();
-        var fwKeyU = (typeof flightWatches !== "undefined" && flightWatches[fidU] && fidU) || (typeof flightWatches !== "undefined" && flightWatches[fidU + "|" + it.typ] && fidU + "|" + it.typ);
+        var _miU = function(w){ return w && (!w.sdate || !it.f._sdate || w.sdate === it.f._sdate); };
+        var fwKeyU = (typeof flightWatches !== "undefined" && _miU(flightWatches[fidU]) && fidU) || (typeof flightWatches !== "undefined" && _miU(flightWatches[fidU + "|" + it.typ]) && fidU + "|" + it.typ);
         if(fwKeyU && typeof disarmFlightWatch === "function"){
           disarmFlightWatch(fwKeyU);
           showToast("已取消關注 " + fidU, true);

@@ -162,7 +162,7 @@
       if(ni){ var v = ni.value.trim(); if(v) WATCH[k].note = v; else delete WATCH[k].note; }
       if(si){ var s = si.value.trim().toUpperCase(); if(s) WATCH[k].stand = s; else delete WATCH[k].stand; }
       var hasNoteNow = !!(WATCH[k] && WATCH[k].note);
-      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp) delete WATCH[k];
+      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry */
       saveWatch();
       if(!(WATCH[k] && WATCH[k].note)) detailKey = null;
       /* 備註 ↔ 關注聯動：新加備註自動關注；刪備註嗰陣若果關注係自動加嘅就一齊取消 */
@@ -194,7 +194,7 @@
     if(k && WATCH[k]){
       var hadNote = !!(WATCH[k] && WATCH[k].note);
       if(f && f.cargo) delete WATCH[k].stand; else delete WATCH[k].note;
-      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp) delete WATCH[k];
+      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry */
       saveWatch();
       /* 備註 ↔ 關注聯動：刪備註嗰陣，若果關注係備註自動加嘅就一齊取消（貨機手動泊位唔係備註，唔觸發） */
       if(hadNote && !(f && f.cargo) && typeof syncNoteWatch === "function") syncNoteWatch(k, false);

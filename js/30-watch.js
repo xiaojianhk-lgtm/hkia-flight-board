@@ -135,10 +135,10 @@
       var changed = false;
       Object.keys(watchBays).forEach(function(bay){
         var wbv = watchBays[bay];
-        if(!wbv || typeof wbv !== "object"){ delete watchBays[bay]; changed = true; return; }
+        if(!wbv || typeof wbv !== "object"){ delete watchBays[bay]; changed = true; try{ pushWatchRemove("bay", bay); }catch(e){} return; }
         var wd = wbv.date || "";
         var wdNext = wd ? (addDaysStr(wd, 1) || wd) : "";
-        if(wd && wdNext < cutoff){ delete watchBays[bay]; if(bayMiss[bay]) delete bayMiss[bay]; changed = true; }
+        if(wd && wdNext < cutoff){ var _sil = !!wbv.silent; delete watchBays[bay]; if(bayMiss[bay]) delete bayMiss[bay]; changed = true; if(!_sil){ try{ pushWatchRemove("bay", bay); }catch(e){} } }
       });
       if(changed) saveBayWatch();
     }catch(e){}
@@ -193,14 +193,14 @@
     Object.keys(DB.days).forEach(function(d){
       var day = DB.days[d];
       (day.arrival || []).forEach(function(f){
-        if((effDate(f) || d) !== target) return;
+        if(effClampedDate(f, d) !== target) return;
         var st = (manualStand("arrival", f) || f.stand || "").toUpperCase();
         /* H6：記低每班機嘅實際日期（date＝effDate＝target）同原定日期（sdate＝bucket），
            checkBayWatch 嘅 seen key 要跟實際日期走，唔係跟 armDate */
         if(st === b || (f.stand_old || "").toUpperCase() === b) out.push({typ:"arrival", f:f, date:target, sdate:d});
       });
       (day.departure || []).forEach(function(f){
-        if((effDate(f) || d) !== target) return;
+        if(effClampedDate(f, d) !== target) return;
         var st = (manualStand("departure", f) || f.stand || "").toUpperCase();
         if(st === b || (f.stand_old || "").toUpperCase() === b) out.push({typ:"departure", f:f, date:target, sdate:d});
       });
@@ -307,7 +307,7 @@
       if(!dispDate && DB && w.date){
         try{
           /* H5：跨三日搵，班機轆去另一日都搵到原定日期 */
-          var _found = findFlightAnyDay(fid.split("|")[0], fid.split("|")[1] || undefined, w.date);
+          var _found = findWatchedFlight(fid.split("|")[0], fid.split("|")[1] || undefined, w);
           if(_found && _found.it.sdate) dispDate = _found.it.sdate;
         }catch(e){}
       }
@@ -318,7 +318,7 @@
         if(parts.length === 3) dateLabel = " " + parts[1] + "/" + parts[2];
       }
       var dispFid = fid.split("|")[0];
-      d.innerHTML = "已關注 <span class='gotoflight' data-gotoflight='"+esc(dispFid)+"' style='cursor:pointer;text-decoration:underline;'>"+esc(dispFid)+dateLabel+"</span> <button aria-label='取消提醒' data-unwatchflight='"+esc(fid)+"'>✕</button>";
+      d.innerHTML = "已關注 <span class='gotoflight' data-gotoflight='"+esc(dispFid)+"' data-gotosdate='"+esc(w.sdate || "")+"' data-gotodir='"+esc(fid.split("|")[1] || "")+"' style='cursor:pointer;text-decoration:underline;'>"+esc(dispFid)+dateLabel+"</span> <button aria-label='取消提醒' data-unwatchflight='"+esc(fid)+"'>✕</button>";
       box.appendChild(d);
     });
     var hasVisible = Object.keys(watchBays).some(function(b){ return !watchBays[b].silent; }) ||
@@ -375,7 +375,7 @@
     Object.keys(watchBays).forEach(function(bay){
       var wbv = watchBays[bay];
       /* M9：損壞值唔係物件就刪，唔好中斷成個檢查 */
-      if(!wbv || typeof wbv !== "object"){ delete watchBays[bay]; if(bayMiss[bay]) delete bayMiss[bay]; changed = true; return; }
+      if(!wbv || typeof wbv !== "object"){ delete watchBays[bay]; if(bayMiss[bay]) delete bayMiss[bay]; changed = true; try{ pushWatchRemove("bay", bay); }catch(e){} return; }
       var seen = wbv.seen || (wbv.seen = {});
       var bd = bayWatchDate(bay);
       /* H6：檢查覆蓋 armDate 前後一日（bayWatchDates），唔再釘死單一日。
@@ -383,9 +383,11 @@
          班機可能延誤轆去下一日，仲喺窗口內。 */
       var covered = bayWatchDates(bd);
       if(bd && DB.dates && DB.dates.length && !covered.length){
+        var _silB = !!wbv.silent;
         delete watchBays[bay];
         if(bayMiss[bay]) delete bayMiss[bay];
         changed = true;
+        if(!_silB){ try{ pushWatchRemove("bay", bay); }catch(e){} }
         return;
       }
       /* H6：seen key 用每班機自己嘅實際日期（it.date＝effDate），唔係用 armDate——
@@ -455,21 +457,95 @@
     var g = e.target.closest && e.target.closest("[data-gotoflight]");
     if(g){
       e.preventDefault();
-      gotoFlight(g.getAttribute("data-gotoflight"));
+      gotoFlight(g.getAttribute("data-gotoflight"), g.getAttribute("data-gotosdate") || "", g.getAttribute("data-gotodir") || "");
       return;
     }
     /* 撳其他地方取消高亮 */
     clearFlightHighlight();
   });
 
+
+  /* Batch2 D：effDate clamp 同顯示層（getLists effClamped）一致——effDate 跌出 3 日窗口
+     就當留喺原定嗰日（bucket），板面見到嘅航班 find 系列要搵得返。 */
+  function effClampedDate(f, bucket){
+    var ed = null;
+    try{ ed = effDate(f); }catch(e){}
+    if(ed && DB && DB.dates && DB.dates.indexOf(ed) === -1) return bucket;
+    return ed || bucket;
+  }
+  function todayHKTStr(){ return new Date(Date.now() + 8*3600*1000).toISOString().slice(0, 10); }
+  /* 完成判斷分方向（同 checkFlightWatch／Worker 一致）：到港 At gate、離港 ata 出現、取消 */
+  function isDoneFlight(typ, f){
+    if(!f) return false;
+    if(f.cancelled) return true;
+    return typ === "arrival" ? /^At gate/.test(f.status_raw || "") : !!(f.ata && f.ata !== "—");
+  }
+  /* Batch2 A：按 sdate（bucket）＋方向釘死實例，唔掃描估邊班 */
+  function findFlightInstance(fid, typ, sdate){
+    if(!DB || !DB.days || !sdate || !DB.days[sdate]) return null;
+    var fidU = (fid || "").toUpperCase();
+    var found = null;
+    [["arrival", DB.days[sdate].arrival || []], ["departure", DB.days[sdate].departure || []]].forEach(function(pair){
+      if(found) return;
+      if(typ && pair[0] !== typ) return;
+      pair[1].forEach(function(f){
+        if(found) return;
+        if(opId(f).toUpperCase() === fidU) found = {typ:pair[0], f:f, sdate:sdate};
+      });
+    });
+    if(!found) return null;
+    return {it: found, date: effClampedDate(found.f, sdate)};
+  }
+  /* Batch2 A：搜尋 CX123+ 冇指定實例——搵最近實例，但唔准配對過去已飛實例（向前掃）：
+     未完成實例入面揀有效時間最接近而家之後嗰班；全部都過咗時間但未完成
+     （延誤未更新）就揀最遲嗰班，唔揀已飛嗰班。 */
+  function findNearestFlight(fid){
+    if(!DB || !DB.days) return null;
+    var fidU = (fid || "").toUpperCase();
+    var now = Date.now();
+    var bestFuture = null, bestPast = null;
+    Object.keys(DB.days).forEach(function(d){
+      [["arrival", (DB.days[d] || {}).arrival || []], ["departure", (DB.days[d] || {}).departure || []]].forEach(function(pair){
+        pair[1].forEach(function(f){
+          if(opId(f).toUpperCase() !== fidU) return;
+          if(isDoneFlight(pair[0], f)) return;
+          var ed = effClampedDate(f, d);
+          var ms = Date.parse(ed + "T" + (eff(f) || "00:00") + ":00+08:00");
+          if(isNaN(ms)) ms = Date.parse(ed + "T00:00:00+08:00");
+          var cand = {it:{typ:pair[0], f:f, sdate:d}, date:ed, ms:ms};
+          if(ms >= now - 30*60000){ if(!bestFuture || ms < bestFuture.ms) bestFuture = cand; }
+          else if(!bestPast || ms > bestPast.ms) bestPast = cand;
+        });
+      });
+    });
+    return bestFuture || bestPast;
+  }
+
   /* 跳去指定航班＋高亮航班編號（M1：跨日自動切 tab；目標日存在但被篩選遮住就明講原因） */
-  function gotoFlight(fid){
+  function gotoFlight(fid, sdate, typ){
     clearFlightHighlight();
     if(!window.lastItems) return;
+    var fidKey = (fid || "").toUpperCase().replace(/\s/g, "");
+    /* Batch2 D：以 sdate 為準跳啱 tab——延誤過午夜嗰班 effDate 轆去下一日，
+       tab 要跟 effClampedDate（板面顯示嗰日），唔係跟原定日／w.date 猜。
+       冇傳 sdate（推送 highlight）就用現有 watch 嘅 sdate／方向。 */
+    if(!sdate || !typ){
+      try{
+        Object.keys(flightWatches).forEach(function(k){
+          var p = k.split("|");
+          if(p[0] !== fidKey) return;
+          if(!sdate && flightWatches[k] && flightWatches[k].sdate) sdate = flightWatches[k].sdate;
+          if(!typ && p[1]) typ = p[1];
+        });
+      }catch(e){}
+    }
     var findIdx = function(){
       for(var i=0; i<lastItems.length; i++){
         try{
-          if(opId(lastItems[i].f).toUpperCase() === fid.toUpperCase()){ return i; }
+          if(opId(lastItems[i].f).toUpperCase() !== fidKey) continue;
+          if(typ && lastItems[i].typ !== typ) continue;
+          if(sdate && lastItems[i].f._sdate && lastItems[i].f._sdate !== sdate) continue;
+          return i;
         }catch(e){}
       }
       return -1;
@@ -481,62 +557,53 @@
       var fidTxt = row.querySelector("td.fid .fidtxt");
       if(fidTxt) fidTxt.classList.add("hl");
     };
-    /* pinned 日期行先：有關注釘死嘅日期，先跳去嗰日搵（修 CX811 呢類每日班次：今日嗰班唔好搶先） */
-    var fidKey = (fid || "").toUpperCase().replace(/\s/g, "");
-    var pinnedIdx = -1;
-    try{
-      Object.keys(flightWatches).forEach(function(k){
-        if(pinnedIdx >= 0) return;
-        var p = k.split("|");
-        if(p[0] === fidKey && flightWatches[k] && flightWatches[k].date){
-          var di = DB.dates.indexOf(flightWatches[k].date);
-          if(di >= 0) pinnedIdx = di;
-        }
-      });
-    }catch(e){}
-    if(pinnedIdx >= 0 && pinnedIdx !== dateIdx){
-      dateIdx = pinnedIdx; expanded = false; detailKey = null;
-      try{ buildDates(); }catch(e){}
-      render();
-    }
-    var idx = findIdx();
-    if(idx < 0 && !expanded){
-      expanded = true; render();
-      idx = findIdx();
-    }
-    if(idx >= 0){ goRow(idx); return; }
-    /* 釘死嗰日搵唔到：嗰日有班機但被篩選遮住就明講，唔好跳去另一日嗰班 */
-    if(pinnedIdx >= 0){
-      var onPinned = false;
-      try{ onPinned = !!(DB && DB.dates && findFlight(fid, DB.dates[pinnedIdx])); }catch(e){}
-      if(onPinned){
-        showToast(fid + " 喺" + (DATE_NAMES[pinnedIdx] || "") + "，但被而家嘅篩選遮住咗");
+    var switchTab = function(di){
+      if(di >= 0 && di !== dateIdx){
+        dateIdx = di; expanded = false; detailKey = null;
+        try{ buildDates(); }catch(e){}
+        render();
+      }
+    };
+    var tryHere = function(){
+      var idx = findIdx();
+      if(idx < 0 && !expanded){ expanded = true; render(); idx = findIdx(); }
+      if(idx >= 0){ goRow(idx); return true; }
+      return false;
+    };
+    /* 釘死實例：先跳去佢顯示嗰日 */
+    if(sdate && DB && DB.dates){
+      var inst = findFlightInstance(fidKey, typ || undefined, sdate);
+      if(inst){
+        var di = DB.dates.indexOf(inst.date);
+        switchTab(di);
+        if(tryHere()) return;
+        showToast(fid + " 喺" + (DATE_NAMES[dateIdx] || "") + "，但被而家嘅篩選遮住咗");
         return;
       }
     }
-    /* 跨日掃三日（跳過而家個 tab） */
+    if(tryHere()) return;
+    /* 跨日掃：今日→聽日→尋日（向前優先，唔好俾尋日已飛嗰班搶先） */
     var targetIdx = -1;
     if(DB && DB.dates){
-      for(var d=0; d<DB.dates.length; d++){
+      var today = todayHKTStr();
+      var order = DB.dates.map(function(d, i){ return i; }).sort(function(a, b){
+        var da = DB.dates[a] < today ? 1 : 0, db = DB.dates[b] < today ? 1 : 0;
+        return da - db || a - b;
+      });
+      for(var oi=0; oi<order.length; oi++){
+        var d = order[oi];
         if(d === dateIdx) continue;
-        try{ if(findFlight(fid, DB.dates[d])){ targetIdx = d; break; } }catch(e){}
+        try{ if(findFlight(fid, DB.dates[d], typ || undefined)){ targetIdx = d; break; } }catch(e){}
       }
     }
     if(targetIdx < 0){
       showToast("搵唔到 " + fid + "（可能唔喺呢三日／已取消）");
       return;
     }
-    dateIdx = targetIdx; expanded = false; detailKey = null;
-    try{ buildDates(); }catch(e){}
-    render();
-    idx = findIdx();
-    if(idx < 0 && !expanded){
-      expanded = true; render();
-      idx = findIdx();
-    }
-    if(idx >= 0){ goRow(idx); return; }
+    switchTab(targetIdx);
+    if(tryHere()) return;
     var onDate = false;
-    try{ onDate = !!(DB && DB.dates && findFlight(fid, DB.dates[dateIdx])); }catch(e){}
+    try{ onDate = !!(DB && DB.dates && findFlight(fid, DB.dates[dateIdx], typ || undefined)); }catch(e){}
     if(onDate) showToast(fid + " 喺" + (DATE_NAMES[dateIdx] || "") + "，但被而家嘅篩選遮住咗");
     else showToast("搵唔到 " + fid);
   }
@@ -549,41 +616,87 @@
   var flightWatches = {};  /* flightId -> {seenBay:""} */
   /* M11：flight watch bay 缺失 grace 計數（fid -> 連續缺失轉數），淨係放喺記憶體，唔寫入 localStorage */
   var flightMiss = {};
+  /* Batch2 C：checkFlightWatch 單隻 watch 出錯計數——保留下轉再試，連續 3 轉真損壞先刪 */
+  var flightErr = {};
 
   var PUSH_WORKER = "https://hkia-push.xiaojian-hk.workers.dev";
   var PUSH_TOKEN = "18d17be5005c63145881b72855c6851e575f68f5f7456d915ce0b22a067cf0aa";
+  /* Batch2 C：pushWatchAdd／Remove 按同一 watch 串行化＋驗回應——
+     快速 arm→disarm 唔會因為 add 慢過 remove 而喺伺服器復活；
+     每個操作失敗自動重試一次，兩次都失敗先放棄（下次 resync 補）。 */
+  var pushQueue = {};
+  function pushEnqueue(id, task){
+    var prev = pushQueue[id] || Promise.resolve();
+    var run = prev.then(task, task);
+    pushQueue[id] = run.catch(function(){});
+    return run;
+  }
+  function pushFetchRetry(url, bodyObj){
+    var attempt = function(n){
+      return fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-API-Token": PUSH_TOKEN },
+        body: JSON.stringify(bodyObj)
+      }).then(function(r){
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        return r.json().catch(function(){ return {ok:true}; });
+      }).then(function(j){
+        if(j && j.ok === false) throw new Error("server ok:false");
+        return true;
+      }).catch(function(e){
+        if(n < 1) return new Promise(function(res){ setTimeout(res, 1000); }).then(function(){ return attempt(n + 1); });
+        throw e;
+      });
+    };
+    return attempt(0);
+  }
+  function pushDeviceId(){ try{ return localStorage.getItem("hkia-device-id") || ""; }catch(e){ return ""; } }
   function pushWatchAdd(type, value, date, seenBay, dir, quiet, sdate){
-    try{
-      (async function(){
-        var endpoint = "";
-        try{
-          var reg = await navigator.serviceWorker.ready;
-          var sub = await reg.pushManager.getSubscription();
-          if(sub) endpoint = sub.endpoint || "";
-        }catch(e){}
-        if(!endpoint){
-          if(!quiet){ try{ showToast("請先去關於頁啟用推送通知"); }catch(e){} }
-          return;
-        }
-        fetch(PUSH_WORKER + "/push/watch/add", {
-          method: "POST", headers: { "Content-Type": "application/json", "X-API-Token": PUSH_TOKEN },
-          body: JSON.stringify((function(){ var _d=""; try{ _d=localStorage.getItem("hkia-device-id")||""; }catch(e){} return { type: type, value: value, deviceId: _d, date: date || "", seenBay: seenBay || "", dir: dir || "", sdate: sdate || "" }; })())
-        }).catch(function(){});
-      })();
-    }catch(e){}
+    var v = (value || "").toUpperCase().replace(/\s/g, "");
+    var id = type + ":" + v + (dir ? ":" + dir : "");
+    return pushEnqueue(id, async function(){
+      var endpoint = "";
+      try{
+        var reg = await navigator.serviceWorker.ready;
+        var sub = await reg.pushManager.getSubscription();
+        if(sub) endpoint = sub.endpoint || "";
+      }catch(e){}
+      if(!endpoint){
+        if(!quiet){ try{ showToast("請先去關於頁啟用推送通知"); }catch(e){} }
+        return false;
+      }
+      try{
+        await pushFetchRetry(PUSH_WORKER + "/push/watch/add",
+          { type: type, value: value, deviceId: pushDeviceId(), date: date || "", seenBay: seenBay || "", dir: dir || "", sdate: sdate || "" });
+        return true;
+      }catch(e){ return false; }
+    });
   }
   function pushWatchRemove(type, value, dir){
+    var id = type + ":" + (value || "").toUpperCase().replace(/\s/g, "") + (dir ? ":" + dir : "");
+    return pushEnqueue(id, async function(){
+      try{
+        await pushFetchRetry(PUSH_WORKER + "/push/watch/remove", { id: id, deviceId: pushDeviceId() });
+        return true;
+      }catch(e){ return false; }
+    });
+  }
+  /* Batch2 C：訂閱成功後補送現有本地 watches（非 silent）去伺服器——
+     訂閱前 arm 嘅 watch 之前淨係存本地，伺服器冇，永遠唔推。40-ui 訂閱成功嗰陣調用。 */
+  function resyncLocalWatches(){
+    if(window.__T1M_NO_WATCH) return;
     try{
-      (async function(){
-        var id = type + ":" + (value || "").toUpperCase().replace(/\s/g, "") + (dir ? ":" + dir : "");
-        fetch(PUSH_WORKER + "/push/watch/remove", {
-          method: "POST", headers: { "Content-Type": "application/json", "X-API-Token": PUSH_TOKEN },
-          body: JSON.stringify((function(){ var _d=""; try{ _d=localStorage.getItem("hkia-device-id")||""; }catch(e){} return { id: id, deviceId: _d }; })())
-        }).catch(function(){});
-      })();
+      Object.keys(flightWatches).forEach(function(k){
+        var w = flightWatches[k];
+        if(!w || w.silent) return;
+        var parts = k.split("|");
+        pushWatchAdd("flight", parts[0], w.date || "", w.seenBay || "", parts[1] || "", true, w.sdate || "");
+      });
+      Object.keys(watchBays).forEach(function(bay){
+        if(watchBays[bay] && !watchBays[bay].silent) pushWatchAdd("bay", bay, "", "", "", true, "");
+      });
     }catch(e){}
   }
-
+  window.__hkiaResyncWatches = resyncLocalWatches;
   var FW_KEY = "hkia-flightwatch-v1";
   function saveFlightWatch(){
     try{ localStorage.setItem(FW_KEY, JSON.stringify({flights:flightWatches})); }catch(e){}
@@ -604,9 +717,10 @@
            2026-12-12 CX251：w.date 早過今日但 sdate 係尋日／今日嘅唔刪——班機可能延誤過午夜未飛，
            留返 checkFlightWatch 用 sdate 配對判斷飛完未，唔好開頁就誤刪連伺服器嗰份。 */
         if(!w || typeof w !== "object" || !w.date || (w.date < todayStr && !(w.sdate && w.sdate >= yestStr))){
+          var _silL = !!(w && typeof w === "object" && w.silent);
           delete flightWatches[fid];
           changed = true;
-          try{ var p = (fid || "").split("|"); pushWatchRemove("flight", p[0], p[1] || ""); }catch(e){}
+          if(!_silL){ try{ var p = (fid || "").split("|"); pushWatchRemove("flight", p[0], p[1] || ""); }catch(e){} }
         }
       });
       if(changed) saveFlightWatch();
@@ -627,7 +741,7 @@
         if(typ && pair[0] !== typ) return;
         pair[1].forEach(function(f){
           if(found) return;
-          if((effDate(f) || d) !== target) return;
+          if(effClampedDate(f, d) !== target) return;
           if(opId(f).toUpperCase() === fidU) found = {typ:pair[0], f:f, sdate:d};  /* sdate = 呢班機喺 data 入面屬於邊一日（原定日期） */
         });
       });
@@ -666,7 +780,7 @@
         });
       });
       if(!foundS) return null;
-      return {it: foundS, date: effDate(foundS.f) || w.sdate};
+      return {it: foundS, date: effClampedDate(foundS.f, w.sdate)};
     }
     var dates = DB.dates.slice().sort();
     for(var i = 0; i < dates.length; i++){
@@ -683,7 +797,7 @@
      （跟 armWatch 一樣，M12 guard 防止舊數據倒退），唔再用最舊可達 3 分鐘嘅 DB 做 seenBay 快照，
      免得 arm 嗰刻已有 bay 都誤報「新有泊位」。唔用返回值嘅舊調用（FLIGHT+、40-ui.js 詳情「關注」掣）唔受影響；
      要用結果嘅 FLIGHT@ handler 已改做等 Promise（見 H8）。 */
-  function armFlightWatch(fid, silent){
+  function armFlightWatch(fid, silent, opts){
     if(window.__T1M_NO_WATCH) return Promise.resolve(false);
     fid = (fid || "").toUpperCase().replace(/\s/g, "");
     if(typeof fetchDataJson !== "function"){ if(!silent) showToast("數據載入緊，稍後再試"); return Promise.resolve(false); }
@@ -691,7 +805,7 @@
     try{
       p = fetchDataJson();
     }catch(e){
-      return Promise.resolve(armFlightWatchFromDB(fid, silent));
+      return Promise.resolve(armFlightWatchFromDB(fid, silent, opts));
     }
     return p
       .then(function(d){
@@ -702,31 +816,58 @@
           var hts = $("headTs"); if(hts) hts.textContent = headTsText(d.generated_at); if(typeof checkStale === "function") checkStale(d.generated_at);
           if(typeof buildDates==="function") buildDates(); /* M22：呢度唔再 render，render 由下面 armFlightWatchFromDB 成功嗰陣做一次 */
         }
-        return armFlightWatchFromDB(fid, silent);
+        return armFlightWatchFromDB(fid, silent, opts);
       })
       .catch(function(){
         /* fetch 失敗：用現有 DB 照試（跟 armWatch 一樣）；DB 完全冇嗰陣 FromDB 會回傳 false */
-        return armFlightWatchFromDB(fid, silent);
+        return armFlightWatchFromDB(fid, silent, opts);
       });
   }
   /* H7：真正 arm 嘅同步核心（對而家嘅 DB 做 M10 跨三日掃＋snapshot），由上面嘅異步殼調用 */
-  function armFlightWatchFromDB(fid, silent){
+  function armFlightWatchFromDB(fid, silent, opts){
     if(window.__T1M_NO_WATCH) return false;
     fid = (fid || "").toUpperCase().replace(/\s/g, "");
     if(!DB || !DB.dates || !DB.dates.length){ if(!silent) showToast("數據載入緊，稍後再試"); return false; }  /* L2：DB 未載入就唔 arm，免留冇日期嘅殭屍 watch */
     var target = DB.dates[dateIdx] || "";
     if(!target){ if(!silent) showToast("數據載入緊，稍後再試"); return false; }
-    /* M10：唔喺今日 tab：跨三日掃一次，搵航班實際日期（例如聽日機） */
-    var found = findFlightAnyDay(fid, undefined, target);
-    /* M10：三日都搵唔到就唔 arm，唔好留死 watch＋誤導 pill */
-    if(!found){ if(!silent) showToast("呢三日無呢班機"); return false; }
+    /* Batch2 A：有指定實例（詳情掣／備註聯動傳方向＋sdate）就釘死嗰班，唔掃描估；
+       冇指定（搜尋 CX123+／@）搵最近實例，但唔配對過去已飛實例。 */
+    var found = null;
+    if(opts && opts.sdate){
+      found = findFlightInstance(fid, opts.typ || undefined, opts.sdate);
+      if(!found){ if(!silent) showToast("呢班機唔喺數據入面，未能關注"); return false; }
+    }else{
+      found = findNearestFlight(fid);
+      if(!found){ if(!silent) showToast("呢三日無呢班機"); return false; }
+    }
     var it = found.it, effTarget = found.date;
     var bay = flightBay(it.f);
     var key = fid + "|" + it.typ;
-    /* date 係實際日期（Worker 搵機＋跳頁釘位用，唔郁）；sdate 係原定日期（pill／提示顯示用） */
-    flightWatches[key] = { seenBay: bay, date: effTarget, sdate: it.sdate || "", silent: !!silent };
-    saveFlightWatch(); if(!silent) showWatchPill();
-    if(!silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ, false, it.sdate);
+    var newSdate = it.sdate || "";
+    /* Batch2 A 覆寫保護：已有另一日實例 watch 就拒絕新 arm＋講明已關注邊日，
+       唔靜默覆寫（arm 聽日同號唔可以冚咗今日嗰個）。舊無方向 key 一併檢查。 */
+    var existKey = flightWatches[key] ? key : (flightWatches[fid] ? fid : null);
+    var exist = existKey ? flightWatches[existKey] : null;
+    if(exist && exist.sdate && newSdate && exist.sdate !== newSdate){
+      if(!silent){
+        var ep = exist.sdate.split("-");
+        showToast("已關注 " + fid + "（" + (ep.length === 3 ? ep[1] + "/" + ep[2] : exist.sdate) + " 嗰班），請先取消先關注另一日", true);
+      }
+      return false;
+    }
+    /* 重 arm 同一實例：保留 rem／auto／silent（同其他舊欄位），淨更新 bay 快照＋日期；
+       手動 arm 唔再洗走 auto——刪備註嗰陣靠 auto 判斷，洗走咗會留低孤兒關注，
+       保留先至同「備註自動關注」語意一致。 */
+    var entry = {};
+    if(exist){ Object.keys(exist).forEach(function(k2){ entry[k2] = exist[k2]; }); }
+    entry.seenBay = bay;
+    entry.date = effTarget;
+    entry.sdate = newSdate;
+    if(!exist) entry.silent = !!silent;
+    if(existKey && existKey !== key) delete flightWatches[existKey];
+    flightWatches[key] = entry;
+    saveFlightWatch(); if(!entry.silent) showWatchPill();
+    if(!entry.silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ, false, newSdate);
     /* M22：arm 成功就呢度 render 一次（40-ui.js 詳情「關注」掣外層唔再 render，免 render 兩次閃爍） */
     if(typeof render === "function") render();
     return true;
@@ -747,24 +888,35 @@
       if(typeof flightWatches === "undefined") return;
       var parts = (k || "").split("|");
       if(parts.length < 3) return;
-      var typ = parts[1], fid = (parts[2] || "").toUpperCase();
+      /* Batch2 A：備註 key 本身帶齊 sdate＋方向＋航班，傳齊入 arm 釘死實例，
+         唔再淨傳航班編號俾佢掃三日估（會 arm 錯日／錯方向）。 */
+      var noteSdate = parts[0], typ = parts[1], fid = (parts[2] || "").toUpperCase();
       if(!fid) return;
       var wkey = fid + "|" + typ;
+      var exist = flightWatches[wkey] || flightWatches[fid] || null;
+      var sameInstance = !!(exist && (!exist.sdate || !noteSdate || exist.sdate === noteSdate));
       if(hasNoteNow){
-        if(!flightWatches[fid] && !flightWatches[wkey] && typeof armFlightWatch === "function"){
-          var p = armFlightWatch(fid);
+        /* 已有同一實例關注（手動或自動）就唔郁，唔好將手動關注降格做 auto；
+           已有另一日實例就交俾 arm 覆寫保護拒絕＋toast 講明。 */
+        if(sameInstance) return;
+        if(typeof armFlightWatch === "function"){
+          var p = armFlightWatch(fid, false, {typ: typ, sdate: noteSdate});
           if(p && typeof p.then === "function"){
             p.then(function(ok){
               try{
-                if(ok && flightWatches[wkey]){ flightWatches[wkey].auto = true; if(typeof saveFlightWatch === "function") saveFlightWatch(); }
+                if(ok && flightWatches[wkey] && flightWatches[wkey].sdate === noteSdate){
+                  flightWatches[wkey].auto = true;
+                  if(typeof saveFlightWatch === "function") saveFlightWatch();
+                }
               }catch(e){}
             });
           }
         }
       }else{
-        if(flightWatches[wkey] && flightWatches[wkey].auto && typeof disarmFlightWatch === "function"){
+        /* 刪備註淨取消同一實例嘅 auto 關注，唔好誤刪另一日嗰個 */
+        if(flightWatches[wkey] && flightWatches[wkey].auto && sameInstance && typeof disarmFlightWatch === "function"){
           disarmFlightWatch(wkey);
-        }else if(flightWatches[fid] && flightWatches[fid].auto && typeof disarmFlightWatch === "function"){
+        }else if(flightWatches[fid] && flightWatches[fid].auto && sameInstance && typeof disarmFlightWatch === "function"){
           disarmFlightWatch(fid);
         }
       }
@@ -780,28 +932,33 @@
         var w = flightWatches[fid];
         /* M9：損壞值（唔係物件／冇 date）就刪，唔好中斷成個檢查 */
         if(!w || typeof w !== "object" || typeof w.date !== "string" || !w.date){
+          var _silC = !!(w && typeof w === "object" && w.silent);
           delete flightWatches[fid];
           changed = true;
           if(flightMiss[fid]) delete flightMiss[fid];
+          if(!_silC){ try{ var _pc = (fid || "").split("|"); pushWatchRemove("flight", _pc[0], _pc[1] || ""); }catch(e){} }
           return;
         }
         /* 遷移：舊 key（淨 fid）搵到方向就改名做 fid|typ；若新 key 已存在就淨刪舊 key（去重） */
         if(fid.indexOf("|") < 0 && DB){
-          /* H5：跨三日搵，班機轆去另一日都遷移到啱嘅方向，順手跟埋新實際日期 */
-          /* mig 搵唔到：唔喺呢度刪，留返下面統一嘅「搵唔到」處理 */
-          var mig = findFlightAnyDay(fid, undefined, w.date);
+          /* Batch2 D：舊 key 遷移只准向前掃（findWatchedFlight：有 sdate 釘 bucket，
+             冇 sdate 只掃 w.date 之後），唔准配對過去已飛實例遷移錯方向。
+             mig 搵唔到：唔喺呢度刪，留返下面統一嘅「搵唔到」處理 */
+          var mig = findWatchedFlight(fid, undefined, w);
           if(mig){
             var nk = fid + "|" + mig.it.typ;
             if(flightWatches[nk]){
               delete flightWatches[fid];
-              try{ pushWatchRemove("flight", fid); }catch(e){}
+              if(!w.silent){ try{ pushWatchRemove("flight", fid); }catch(e){} }
               return; /* 去重：新 key 嗰次 iteration 會處理，呢次跳過免重複彈 */
             }else{
               flightWatches[nk] = w; delete flightWatches[fid];
               w.date = mig.date;
               if(!w.sdate && mig.it.sdate) w.sdate = mig.it.sdate;
-              try{ pushWatchRemove("flight", fid); }catch(e){}
-              try{ pushWatchAdd("flight", fid, w.date, w.seenBay, mig.it.typ, true, w.sdate); }catch(e){}
+              if(!w.silent){
+                try{ pushWatchRemove("flight", fid); }catch(e){}
+                try{ pushWatchAdd("flight", fid, w.date, w.seenBay, mig.it.typ, true, w.sdate); }catch(e){}
+              }
               fid = nk;
             }
           }
@@ -814,11 +971,15 @@
              (a) w.date 已跌出數據窗口（早過 DB.dates[0]）——班機已過／已跌出，清 watch＋pill，唔留死 pill；
              (b) 未跌出——可能係班機延誤轆去窗口外（聽日之後）／數據暫時缺失，留返 watch 等窗口碌到佢，
                  唔好似以前咁靜靜 return 之餘又唔郁（嗰陣係死 watch）。 */
-          if(DB && DB.dates && DB.dates.length && w.date < DB.dates[0]){
+          /* Batch2 D：過期以 sdate 為準——sdate bucket 仲喺窗口內但班機暫時跌出 feed
+             唔刪（可能延誤／數據缺失）；sdate（冇就 w.date）早過窗口首日先刪。 */
+          var expDate = w.sdate || w.date;
+          if(DB && DB.dates && DB.dates.length && expDate < DB.dates[0]){
+            var _silX = !!w.silent;
             delete flightWatches[fid];
             changed = true;
             if(flightMiss[fid]) delete flightMiss[fid];
-            try{ pushWatchRemove("flight", parts[0], parts[1] || ""); }catch(e){}
+            if(!_silX){ try{ pushWatchRemove("flight", parts[0], parts[1] || ""); }catch(e){} }
           }
           return;
         }
@@ -835,16 +996,16 @@
            完成分方向（2026-12-12 真數據核實）：到港 ata 落地嗰刻已有，要 At gate
            先算完成，唔係落地即刪、到閘前轉 bay 唔通知；離港 ata 係實際起飛時間。
            atd 欄數據從不產出，唔再用。 */
-        var done = !!it.f.cancelled || (it.typ === "arrival"
-          ? /^At gate/.test(it.f.status_raw || "")
-          : (it.f.ata && it.f.ata !== "—"));
+        var done = isDoneFlight(it.typ, it.f);
         if(done){
+          var _silD = !!w.silent;
           delete flightWatches[fid];
           changed = true;
           if(flightMiss[fid]) delete flightMiss[fid];
-          try{ pushWatchRemove("flight", parts[0], parts[1] || ""); }catch(e){}
+          if(!_silD){ try{ pushWatchRemove("flight", parts[0], parts[1] || ""); }catch(e){} }
           return;
         }
+        if(flightErr[fid]) delete flightErr[fid];
         var bay = flightBay(it.f);
         if(bay && bay !== "—" && bay !== w.seenBay){
           /* 新有 Bay（或轉咗 Bay） */
@@ -861,8 +1022,20 @@
           if(flightMiss[fid]) delete flightMiss[fid];
         }
       }catch(e){
-        /* M9：個別 watch 出錯唔好中斷成個檢查，刪咗佢繼續 */
-        try{ delete flightWatches[fid]; changed = true; if(flightMiss[fid]) delete flightMiss[fid]; }catch(e2){}
+        /* Batch2 C：個別 watch 出錯唔中斷成個檢查，但唔即刻刪——保留下轉再試，
+           連續 3 轉都出錯先當真損壞刪走＋同步伺服器（silent 除外）。 */
+        try{
+          flightErr[fid] = (flightErr[fid] || 0) + 1;
+          if(flightErr[fid] >= 3){
+            var _wE = flightWatches[fid];
+            var _silE = !!(_wE && _wE.silent);
+            delete flightWatches[fid];
+            delete flightErr[fid];
+            changed = true;
+            if(flightMiss[fid]) delete flightMiss[fid];
+            if(!_silE){ var _pE = (fid || "").split("|"); pushWatchRemove("flight", _pE[0], _pE[1] || ""); }
+          }
+        }catch(e2){}
       }
     });
     saveFlightWatch();
