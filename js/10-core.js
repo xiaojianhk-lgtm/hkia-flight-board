@@ -519,12 +519,19 @@ function fetchDataJson(){
     if(cr.bay) return true;
     if(cr.time){
       if(typ === "arrival") return true;
-      /* 離港：早到唔計，淨係 est 遲過 eta 先算延誤（跨午夜用 ±720 wrap） */
+      /* 離港：早到唔計，淨係 est 遲過 eta 先算延誤。Batch3 第10項：同詳情頁
+         一致用日期計（est_date 空＝同原定同日），唔再 ±720 wrap——延誤超
+         12 小時唔會倒轉計成提早而漏出變動篩選；完全冇日期資料先兜圈。 */
       var em = toMin(f.est), sm = toMin(f.eta);
       if(em === 99999 || sm === 99999) return false;
       var diff = em - sm;
-      if(diff < -720) diff += 1440;
-      else if(diff > 720) diff -= 1440;
+      var etaD = f.eta_date || f._sdate, estD = f.est_date || etaD;
+      if(etaD && estD && etaD !== estD){
+        var dayDiff = Math.round((new Date(estD+"T00:00:00") - new Date(etaD+"T00:00:00")) / 86400000);
+        if(!isNaN(dayDiff)) diff += dayDiff * 1440;
+      }else if(!etaD){
+        if(diff > 720) diff -= 1440; else if(diff < -720) diff += 1440;
+      }
       if(diff > 0) return true;
     }
     return false;
