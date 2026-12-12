@@ -356,20 +356,52 @@
     saveBayWatch();
     if(allFresh.length) bayAlert(allFresh);
   }
-  /* 統一提醒隊列：同一輪檢查有多個觸發，一次過顯示，唔互相覆蓋 */
+  /* 統一提醒隊列：同一輪檢查有多個觸發，一次過顯示，唔互相覆蓋。
+     2026-12-13：banner 持久化——未撳「知道了」嘅提醒存 localStorage，
+     重開 PWA 再彈，撳咗先清；超過 6 小時自動過期。
+     （之前偵測到即記低已見，banner 彈嗰陣用戶唔喺度就永遠唔見，
+     收到推送開返 PWA 冇 banner。）T1M 同主頁同 origin，守衛唔掂。 */
+  var ALERT_KEY = "hkia-pending-alerts-v1";
   var pendingAlerts = [];
+  function loadPendingAlerts(){
+    try{
+      var raw = JSON.parse(localStorage.getItem(ALERT_KEY) || "[]");
+      if(!Array.isArray(raw)) return [];
+      var cutoff = Date.now() - 6*3600*1000;
+      var arr = raw.filter(function(a){
+        return a && typeof a.title === "string" && typeof a.html === "string" && typeof a.ts === "number" && a.ts > cutoff;
+      });
+      if(arr.length !== raw.length) savePendingAlerts(arr);
+      return arr;
+    }catch(e){ return []; }
+  }
+  function savePendingAlerts(arr){
+    try{
+      if(arr.length) localStorage.setItem(ALERT_KEY, JSON.stringify(arr.slice(-8)));
+      else localStorage.removeItem(ALERT_KEY);
+    }catch(e){}
+  }
   function queueAlert(title, html){
-    pendingAlerts.push({title:title, html:html});
+    if(window.__T1M_NO_WATCH) return;
+    var arr = loadPendingAlerts();
+    for(var i = 0; i < arr.length; i++){
+      if(arr[i].title === title && arr[i].html === html) return; /* 同一提醒未確認唔重複入隊 */
+    }
+    arr.push({title:title, html:html, ts:Date.now()});
+    savePendingAlerts(arr);
+    pendingAlerts = arr;
   }
   function flushAlerts(){
-    if(!pendingAlerts.length) return;
-    var html = pendingAlerts.map(function(a){
+    if(window.__T1M_NO_WATCH) return;
+    var arr = loadPendingAlerts();
+    pendingAlerts = arr;
+    if(!arr.length) return;
+    var html = arr.map(function(a){
       return "<div style='margin-bottom:10px'><div style='font-weight:700;color:var(--accent);margin-bottom:4px'>"+a.title+"</div>"+a.html+"</div>";
     }).join("");
     document.querySelector("#watchalert .wa-title").innerHTML = "🔔 提醒";
     $("waList").innerHTML = html;
     $("watchalert").hidden = false;
-    pendingAlerts = [];
   }
   function bayAlert(list){
     /* 按 bay 分組顯示；淨彈 banner，唔響唔震；
@@ -390,7 +422,10 @@
     queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html);
   }
   var waOk = $("waOk");
-  if(waOk) waOk.addEventListener("click", function(){ $("watchalert").hidden = true; });
+  if(waOk) waOk.addEventListener("click", function(){
+    $("watchalert").hidden = true;
+    if(!window.__T1M_NO_WATCH){ pendingAlerts = []; savePendingAlerts([]); }
+  });
   document.addEventListener("click", function(e){
     /* 撳其他地方取消高亮（pill 已刪，data-unwatch／data-gotoflight 冇元素再產生，Batch5 清走） */
     clearFlightHighlight();

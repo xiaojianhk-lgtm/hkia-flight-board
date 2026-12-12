@@ -1015,9 +1015,9 @@
         .catch(function(){});
       return;
     }
-    if(detailKey || noteEditingKey) return;
-    if(document.activeElement === q) return;
-    if(overlay.classList.contains("open")) return;
+    /* 2026-12-13：面板開住／搜尋緊／overlay 開住都照攞數據照檢查彈 banner，
+       淨係唔重畫（下面 _busy 守衛）——之前成個停低，撳完關注面板仲開住，
+       泊位變咗都唔彈，要閂面板等下一轉。跟後備站一致。 */
     fetchDataJsonTimeout()
       .then(function(d){
         /* M12：淨係新過現有 DB 嗰陣先覆蓋，舊回應唔好倒退數據 */
