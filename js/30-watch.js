@@ -552,7 +552,7 @@
 
   var PUSH_WORKER = "https://hkia-push.xiaojian-hk.workers.dev";
   var PUSH_TOKEN = "18d17be5005c63145881b72855c6851e575f68f5f7456d915ce0b22a067cf0aa";
-  function pushWatchAdd(type, value, date, seenBay, dir, quiet){
+  function pushWatchAdd(type, value, date, seenBay, dir, quiet, sdate){
     try{
       (async function(){
         var endpoint = "";
@@ -567,7 +567,7 @@
         }
         fetch(PUSH_WORKER + "/push/watch/add", {
           method: "POST", headers: { "Content-Type": "application/json", "X-API-Token": PUSH_TOKEN },
-          body: JSON.stringify((function(){ var _d=""; try{ _d=localStorage.getItem("hkia-device-id")||""; }catch(e){} return { type: type, value: value, deviceId: _d, date: date || "", seenBay: seenBay || "", dir: dir || "" }; })())
+          body: JSON.stringify((function(){ var _d=""; try{ _d=localStorage.getItem("hkia-device-id")||""; }catch(e){} return { type: type, value: value, deviceId: _d, date: date || "", seenBay: seenBay || "", dir: dir || "", sdate: sdate || "" }; })())
         }).catch(function(){});
       })();
     }catch(e){}
@@ -596,11 +596,14 @@
       if(fw && typeof fw === "object" && fw.flights && typeof fw.flights === "object" && !Array.isArray(fw.flights)) flightWatches = fw.flights;
       // 自動清理：冇日期嘅殭屍 watch 同日期已過（早過今日）嘅 watch 自動刪除
       var todayStr = new Date(Date.now() + 8*3600*1000).toISOString().slice(0, 10); /* HKT 今日（同 Worker todayHKT 一致） */
+      var yestStr = new Date(Date.now() + 8*3600*1000 - 86400000).toISOString().slice(0, 10);
       var changed = false;
       Object.keys(flightWatches).forEach(function(fid){
         var w = flightWatches[fid];
-        /* M9：損壞值（唔係物件／冇 date）一併清走 */
-        if(!w || typeof w !== "object" || !w.date || w.date < todayStr){
+        /* M9：損壞值（唔係物件／冇 date）一併清走。
+           2026-12-12 CX251：w.date 早過今日但 sdate 係尋日／今日嘅唔刪——班機可能延誤過午夜未飛，
+           留返 checkFlightWatch 用 sdate 配對判斷飛完未，唔好開頁就誤刪連伺服器嗰份。 */
+        if(!w || typeof w !== "object" || !w.date || (w.date < todayStr && !(w.sdate && w.sdate >= yestStr))){
           delete flightWatches[fid];
           changed = true;
           try{ var p = (fid || "").split("|"); pushWatchRemove("flight", p[0], p[1] || ""); }catch(e){}
@@ -640,6 +643,36 @@
     for(var i = 0; i < order.length; i++){
       var it = findFlight(fid, order[i], typ);
       if(it) return {it: it, date: order[i]};
+    }
+    return null;
+  }
+  /* 2026-12-12 CX251：關注配對唔可以用 effDate 識別實例——延誤過午夜 effDate 轆去下一日，
+     findFlightAnyDay 掃返過去日子會配對到尋日已飛走嗰班同號航班，誤刪 watch。
+     有 sdate（原定日期＝bucket 日期，固定唔變）就用 sdate 配對實例；
+     冇 sdate 嘅舊 watch 只准向前轆（日期 >= w.date），唔准掃 w.date 之前。 */
+  function findWatchedFlight(fid, typ, w){
+    if(!DB || !DB.dates || !DB.days) return null;
+    var fidU = (fid || "").toUpperCase();
+    if(w && w.sdate){
+      var day = DB.days[w.sdate];
+      if(!day) return null;
+      var foundS = null;
+      [["arrival", day.arrival || []], ["departure", day.departure || []]].forEach(function(pair){
+        if(foundS) return;
+        if(typ && pair[0] !== typ) return;
+        pair[1].forEach(function(f){
+          if(foundS) return;
+          if(opId(f).toUpperCase() === fidU) foundS = {typ:pair[0], f:f, sdate:w.sdate};
+        });
+      });
+      if(!foundS) return null;
+      return {it: foundS, date: effDate(foundS.f) || w.sdate};
+    }
+    var dates = DB.dates.slice().sort();
+    for(var i = 0; i < dates.length; i++){
+      if(w && w.date && dates[i] < w.date) continue;
+      var it = findFlight(fid, dates[i], typ);
+      if(it) return {it: it, date: dates[i]};
     }
     return null;
   }
@@ -693,7 +726,7 @@
     /* date 係實際日期（Worker 搵機＋跳頁釘位用，唔郁）；sdate 係原定日期（pill／提示顯示用） */
     flightWatches[key] = { seenBay: bay, date: effTarget, sdate: it.sdate || "", silent: !!silent };
     saveFlightWatch(); if(!silent) showWatchPill();
-    if(!silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ);
+    if(!silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ, false, it.sdate);
     /* M22：arm 成功就呢度 render 一次（40-ui.js 詳情「關注」掣外層唔再 render，免 render 兩次閃爍） */
     if(typeof render === "function") render();
     return true;
@@ -768,14 +801,14 @@
               w.date = mig.date;
               if(!w.sdate && mig.it.sdate) w.sdate = mig.it.sdate;
               try{ pushWatchRemove("flight", fid); }catch(e){}
-              try{ pushWatchAdd("flight", fid, w.date, w.seenBay, mig.it.typ, true); }catch(e){}
+              try{ pushWatchAdd("flight", fid, w.date, w.seenBay, mig.it.typ, true, w.sdate); }catch(e){}
               fid = nk;
             }
           }
         }
         var parts = fid.split("|");
-        /* H5：跨三日掃，唔再淨係搵 w.date 嗰日——班機 arm 咗之後先延誤跨日，effDate 會轆去下一日 */
-        var found = findFlightAnyDay(parts[0], parts.length > 1 ? parts[1] : undefined, w.date);
+        /* 2026-12-12 CX251：用 sdate 配對實例（延誤過午夜都唔會配錯尋日嗰班）；舊 watch 冇 sdate 只准向前轆 */
+        var found = findWatchedFlight(parts[0], parts.length > 1 ? parts[1] : undefined, w);
         if(!found){
           /* 三日都搵唔到，分兩種：
              (a) w.date 已跌出數據窗口（早過 DB.dates[0]）——班機已過／已跌出，清 watch＋pill，唔留死 pill；
@@ -790,9 +823,14 @@
           return;
         }
         var it = found.it;
-        /* 班機轆去另一日：跟住更新 w.date（pill 顯示繼續用 sdate，唔受影響）；sdate 缺失嗰陣補返 */
-        if(found.date !== w.date) w.date = found.date;
-        if(!w.sdate && found.it.sdate){ w.sdate = found.it.sdate; changed = true; }
+        /* 班機轆去另一日：跟住更新 w.date（pill 顯示繼續用 sdate，唔受影響）；sdate 缺失嗰陣補返。
+           2026-12-12 CX251：w.date／sdate 有變要同步去伺服器，唔係伺服器日期一直舊、配對唔到唔通知。 */
+        var watchChanged = false;
+        if(!w.sdate && found.it.sdate){ w.sdate = found.it.sdate; changed = true; watchChanged = true; }
+        if(found.date !== w.date){ w.date = found.date; watchChanged = true; }
+        if(watchChanged && !w.silent){
+          try{ pushWatchAdd("flight", parts[0], w.date, w.seenBay, parts[1] || it.typ, true, w.sdate); }catch(e){}
+        }
         /* M8：已飛／已取消就自動刪 watch，唔好留 pill，唔好再誤彈（拖機轉 bay） */
         var done = !!it.f.cancelled || (it.f.ata && it.f.ata !== "—") || (it.f.atd && it.f.atd !== "—");
         if(done){
