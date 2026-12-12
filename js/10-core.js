@@ -661,6 +661,9 @@ function fetchDataJson(){
            有效時間由 flightAbsMs 把關（冇時間／冇 bay 嘅自動剔走） */
         var gm = flightAbsMs(g, dd);
         if(gm === null) continue;
+        /* 配對時間窗上限 3 小時（2026-12-12 用戶定案，跟後備站同步去 T1M；主頁唔顯示配對行，行為不變）：
+           相差超過 3 小時唔配，剛好 3 小時照配。 */
+        if(Math.abs(gm - t0) > 3 * 3600000) continue;
         if(typ === "arrival"){
           if(gm >= t0 && (bestMs === null || gm < bestMs)){ best = g; bestMs = gm; bestDay = dd; }
         }else{
