@@ -391,6 +391,9 @@
     if(window.getSelection && window.getSelection().toString()) return;
     var k = itemKey(it);
     cancelNoteOpen();  /* 新一下 tap，之前排緊嘅開編輯器取消 */
+    /* 2026-12-13 用戶要求（後備站同步 T1M）：詳情檢視開住撳另一班淨係收起，
+       唔順手開埋撳嗰班。主頁唔郁，維持原本切換行為。 */
+    if(window.__T1M_NO_WATCH && detailKey && detailKey !== k){ detailKey = null; render(); return; }
     /* 撳冇備注嘅航班：等 300ms 確認唔係雙擊先開備註編輯器（做法 1，2026-11-17；唔自動彈鍵盤，點輸入框先彈；2026-11-20 由 400ms 縮到 300ms，單擊反應快啲，雙擊窗口同步縮到 300ms） */
     if(!hasNote(it.typ, it.f)){
       noteOpenKey = k;
