@@ -678,7 +678,8 @@ try{(function(){
     <h3>關於航班資訊</h3>
     <h4>操作</h4>
     <ul>
-      <li>點擊航班：可添加備註，僅儲存於本機。</li>
+      <li>點擊航班：可添加備註，僅儲存於本機；添加備註會自動關注。</li>
+      <li>航班詳情撳「關注」：泊位出現／更改、到港前 10 分鐘或離港前 60 分鐘，開住頁面會彈提醒。關注僅儲存於本機，不設推送。</li>
       <li>雙擊：返回時間線。</li>
     </ul>
     <h4>時間標記</h4>
@@ -742,7 +743,7 @@ try{(function(){
         <span class="chgsym">!</span>
         <span id="chgBadge" class="chgbadge" hidden>0</span>
       </button>
-      <button id="starBtn" class="starbtn" aria-label="只顯示有備註的航班">
+      <button id="starBtn" class="starbtn" aria-label="只顯示關注和有備註的航班">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z"/></svg>
         <span id="starBadge" class="starbadge" hidden>0</span>
       </button>
@@ -785,10 +786,13 @@ try{(function(){
 </div>
 
 <script>
-/* T1M 專頁 config：航空公司名單（加減直接改呢行）＋備註／關注獨立儲存（唔污染主頁）＋關閉提醒／推送功能 */
+/* T1M 專頁 config：航空公司名單（加減直接改呢行）＋備註／關注獨立儲存（唔污染主頁）。
+   __T1M_NO_WATCH 保留做 T1M 模式標記（唔開 bay 關注／搜尋 +@／伺服器推送）；
+   __T1M_LOCAL_WATCH 只開航班關注嘅頁內 banner，邏輯跟後備站，唔同步去推送 Worker。 */
 window.__T1M_AIRLINES = ["UO","FD","AK","Z2","QZ"];
 window.__T1M_WATCH_KEY = "hkia-t1m-watch-v1";
 window.__T1M_NO_WATCH = true;
+window.__T1M_LOCAL_WATCH = true;
 window.__T1M_DATA_URL = "https://hkia-backup-data.xiaojian-hk.workers.dev/data.json";
 </script>
 <script src="js/10-core.js"></script>

@@ -123,8 +123,8 @@
       if(typeof scrollToEightAbove === "function") scrollToEightAbove();
     }
     if(typeof showToast === "function"){
-      /* T1M 專頁冇關注功能：星掣淨係認備註，toast 講返備註，唔講關注 */
-      var isT1M = (typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES);
+      /* T1M 已開本地航班關注：星掣 toast 同主頁一樣講關注＋備註 */
+      var isT1M = (typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES && !(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH));
       if(starOnly){
         var n = 0;
         try{ if(typeof starOnlyCount === "function") n = starOnlyCount(); }catch(e){}
@@ -307,7 +307,25 @@
            另一日 watch 唔喺呢度取消，撳關注會俾覆寫保護拒絕＋toast 講明。 */
         var _miF = function(w){ return w && (!w.sdate || !it2.f._sdate || w.sdate === it2.f._sdate); };
         var fwKey = (typeof flightWatches !== "undefined" && _miF(flightWatches[fid]) && fid) || (typeof flightWatches !== "undefined" && _miF(flightWatches[fid + "|" + it2.typ]) && fid + "|" + it2.typ);
-        if(fwKey){ disarmFlightWatch(fwKey); render(); }
+        if(fwKey){
+          disarmFlightWatch(fwKey);
+          if(T1M_LOCAL_WATCH && noteEditingKey){
+            /* T1M 編輯備註中取消關注：唔 render，免抹走未保存備註；淨更新掣／卡／星 */
+            try{
+              actEl.textContent = "關注";
+              actEl.style.removeProperty("border-color");
+              actEl.style.removeProperty("color");
+            }catch(e){}
+            try{ if(typeof updateWatchCard === "function") updateWatchCard(); }catch(e){}
+            try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+            try{
+              var _drow2 = actEl.closest ? actEl.closest("tr.drow") : null;
+              var _prow2 = _drow2 ? _drow2.previousElementSibling : null;
+              var _fst2 = _prow2 ? _prow2.querySelector("td.fid .fst") : null;
+              if(_fst2) _fst2.remove();
+            }catch(e){}
+          }else render();
+        }
         else if(followBusy.isBusy()){
           /* M22：arm 緊嗰陣再撳唔做嘢，唔好重複 arm */
         } else {

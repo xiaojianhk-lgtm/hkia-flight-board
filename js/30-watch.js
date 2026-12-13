@@ -14,9 +14,9 @@
         return;
       }
     }
-    /* T1M 專頁關閉提醒／推送功能：+/@ 唔 arm，直接提示 */
+    /* T1M 唔開搜尋 +/@ 關注（bay 關注同伺服器推送都唔開）；航班關注去詳情撳掣 */
     if(window.__T1M_NO_WATCH && /^([A-Za-z]?\d+|[A-Za-z0-9]{2,}\d+)[@+]$/i.test(v)){
-      showToast("T1M 專頁不設提醒功能");
+      showToast(T1M_LOCAL_WATCH ? "T1M 請喺航班詳情撳「關注」" : "T1M 專頁不設提醒功能");
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
       expanded = false; render();
@@ -160,9 +160,9 @@
     flights.sort(function(a,b){ var fa=(a||"").split("|")[0], fb=(b||"").split("|")[0]; return fa<fb?-1:(fa>fb?1:0); });
     var html = "<div class='wc-title'>關注中</div>";
     if(!hasAny){
-      /* T1M 冇 CX479+/W63+ 關注功能，空狀態改教加備註（加備註會自動關注，出現喺星掣列表） */
+      /* T1M 冇 CX479+/W63+ 搜尋關注；詳情關注／加備註自動關注會出現喺星掣列表 */
       var _isT1M = (typeof window !== "undefined" && window.__T1M_NO_WATCH);
-      html += "<div class='wc-none'>暫無關注</div><div class='wc-none'>" + (_isT1M ? "點擊航班添加備註，即會顯示於此。" : "在搜尋欄輸入 <b>CX479+</b> 關注航班，<b>W63+</b> 關注泊位。") + "</div>";
+      html += "<div class='wc-none'>暫無關注</div><div class='wc-none'>" + (_isT1M ? (T1M_LOCAL_WATCH ? "喺航班詳情撳「關注」，或添加備註，即會顯示於此。" : "點擊航班添加備註，即會顯示於此。") : "在搜尋欄輸入 <b>CX479+</b> 關注航班，<b>W63+</b> 關注泊位。") + "</div>";
     }else{
       if(bays.length){
         html += "<div class='wc-row'><span class='wc-lb'>Bay</span>" + bays.map(function(b){
@@ -360,8 +360,8 @@
      2026-12-13：banner 持久化——未撳「知道了」嘅提醒存 localStorage，
      重開 PWA 再彈，撳咗先清；超過 6 小時自動過期。
      （之前偵測到即記低已見，banner 彈嗰陣用戶唔喺度就永遠唔見，
-     收到推送開返 PWA 冇 banner。）T1M 同主頁同 origin，守衛唔掂。 */
-  var ALERT_KEY = "hkia-pending-alerts-v1";
+     收到推送開返 PWA 冇 banner。）T1M 同主頁同 origin，要用獨立 key，唔好撈埋主頁提醒。 */
+  var ALERT_KEY = T1M_LOCAL_WATCH ? "hkia-t1m-pending-alerts-v1" : "hkia-pending-alerts-v1";
   var pendingAlerts = [];
   function loadPendingAlerts(){
     try{
@@ -382,7 +382,7 @@
     }catch(e){}
   }
   function queueAlert(title, html){
-    if(window.__T1M_NO_WATCH) return;
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     var arr = loadPendingAlerts();
     for(var i = 0; i < arr.length; i++){
       if(arr[i].title === title && arr[i].html === html) return; /* 同一提醒未確認唔重複入隊 */
@@ -392,7 +392,7 @@
     pendingAlerts = arr;
   }
   function flushAlerts(){
-    if(window.__T1M_NO_WATCH) return;
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     var arr = loadPendingAlerts();
     pendingAlerts = arr;
     if(!arr.length) return;
@@ -424,7 +424,7 @@
   var waOk = $("waOk");
   if(waOk) waOk.addEventListener("click", function(){
     $("watchalert").hidden = true;
-    if(!window.__T1M_NO_WATCH){ pendingAlerts = []; savePendingAlerts([]); }
+    if(!window.__T1M_NO_WATCH || T1M_LOCAL_WATCH){ pendingAlerts = []; savePendingAlerts([]); }
   });
   document.addEventListener("click", function(e){
     /* 撳其他地方取消高亮（pill 已刪，data-unwatch／data-gotoflight 冇元素再產生，Batch5 清走） */
@@ -619,6 +619,7 @@
   }
   function pushDeviceId(){ try{ return localStorage.getItem("hkia-device-id") || ""; }catch(e){ return ""; } }
   function pushWatchAdd(type, value, date, seenBay, dir, quiet, sdate){
+    if(T1M_LOCAL_WATCH) return Promise.resolve(false); /* T1M 淨頁內 banner，永遠唔同步去推送 Worker */
     var v = (value || "").toUpperCase().replace(/\s/g, "");
     var id = type + ":" + v + (dir ? ":" + dir : "");
     return pushEnqueue(id, async function(){
@@ -640,6 +641,7 @@
     });
   }
   function pushWatchRemove(type, value, dir){
+    if(T1M_LOCAL_WATCH) return Promise.resolve(false); /* T1M 關注從未上伺服器，唔使刪 */
     var id = type + ":" + (value || "").toUpperCase().replace(/\s/g, "") + (dir ? ":" + dir : "");
     return pushEnqueue(id, async function(){
       try{
@@ -665,12 +667,12 @@
     }catch(e){}
   }
   window.__hkiaResyncWatches = resyncLocalWatches;
-  var FW_KEY = "hkia-flightwatch-v1";
+  var FW_KEY = T1M_LOCAL_WATCH ? "hkia-t1m-flightwatch-v1" : "hkia-flightwatch-v1";
   function saveFlightWatch(){
     try{ localStorage.setItem(FW_KEY, JSON.stringify({flights:flightWatches})); }catch(e){ if(typeof saveFailToast === "function") saveFailToast(); }
   }
   function loadFlightWatch(){
-    if(window.__T1M_NO_WATCH) return;
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     try{
       var fw = JSON.parse(localStorage.getItem(FW_KEY) || "null");
       /* M9：載入值唔係純物件就唔接受，免得損壞數據拖垮成個檢查 */
@@ -766,7 +768,7 @@
      免得 arm 嗰刻已有 bay 都誤報「新有泊位」。唔用返回值嘅舊調用（FLIGHT+、40-ui.js 詳情「關注」掣）唔受影響；
      要用結果嘅 FLIGHT@ handler 已改做等 Promise（見 H8）。 */
   function armFlightWatch(fid, silent, opts){
-    if(window.__T1M_NO_WATCH) return Promise.resolve(false);
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return Promise.resolve(false);
     fid = (fid || "").toUpperCase().replace(/\s/g, "");
     if(typeof fetchDataJson !== "function"){ if(!silent) showToast("數據載入緊，稍後再試"); return Promise.resolve(false); }
     var p;
@@ -793,7 +795,7 @@
   }
   /* H7：真正 arm 嘅同步核心（對而家嘅 DB 做 M10 跨三日掃＋snapshot），由上面嘅異步殼調用 */
   function armFlightWatchFromDB(fid, silent, opts){
-    if(window.__T1M_NO_WATCH) return false;
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return false;
     fid = (fid || "").toUpperCase().replace(/\s/g, "");
     if(!DB || !DB.dates || !DB.dates.length){ if(!silent) showToast("數據載入緊，稍後再試"); return false; }  /* L2：DB 未載入就唔 arm，免留冇日期嘅殭屍 watch */
     var target = DB.dates[dateIdx] || "";
@@ -827,13 +829,15 @@
        手動 arm 唔再洗走 auto——刪備註嗰陣靠 auto 判斷，洗走咗會留低孤兒關注，
        保留先至同「備註自動關注」語意一致。
        silent 只准升級唔准降格（2026-12-13）：手動正式關注一律非靜默開通推送
-       （之前 @ 靜默關注過都升級）；@ 重 arm 保留原旗標，唔降格正式關注。 */
+       （之前 @ 靜默關注過都升級）；@ 重 arm 保留原旗標，唔降格正式關注。
+       T1M 例外：淨頁內 banner，一律 silent，永遠唔開通推送。 */
     var entry = {};
     if(exist){ Object.keys(exist).forEach(function(k2){ entry[k2] = exist[k2]; }); }
     entry.seenBay = bay;
     entry.date = effTarget;
     entry.sdate = newSdate;
-    if(!silent) entry.silent = false;
+    if(T1M_LOCAL_WATCH) entry.silent = true;
+    else if(!silent) entry.silent = false;
     else if(!exist) entry.silent = true;
     if(existKey && existKey !== key) delete flightWatches[existKey];
     flightWatches[key] = entry;
@@ -842,6 +846,24 @@
     /* M22：arm 成功就呢度 render 一次（40-ui.js 詳情「關注」掣外層唔再 render，免 render 兩次閃爍） */
     /* Batch4 第17項：arm 係異步（先 fetch），完成嗰陣用戶可能打緊另一班備註，唔好 render 抹字 */
     if(typeof render === "function" && !(typeof noteEditingKey !== "undefined" && noteEditingKey)) render();
+    else if(T1M_LOCAL_WATCH){
+      /* T1M 編輯備註中唔 render，淨即時補關注卡／星掣數字／該行星，免用戶以為冇反應（跟後備站） */
+      try{ if(typeof updateWatchCard === "function") updateWatchCard(); }catch(e){}
+      try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+      try{
+        var _rows2 = document.querySelectorAll("#rows tr.rw");
+        for(var _ri = 0; _ri < lastItems.length && _ri < _rows2.length; _ri++){
+          var _li = lastItems[_ri];
+          if(_li.typ === it.typ && opId(_li.f).toUpperCase() === fid && (!_li.f._sdate || !newSdate || _li.f._sdate === newSdate)){
+            var _fidCell = _rows2[_ri].querySelector("td.fid");
+            if(_fidCell && !_fidCell.querySelector(".nst")){
+              _fidCell.insertAdjacentHTML("beforeend", " <span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>");
+            }
+            break;
+          }
+        }
+      }catch(e){}
+    }
     return true;
   }
   function disarmFlightWatch(fid){
@@ -902,10 +924,26 @@
       }
     }catch(e){}
   }
+  /* 起飛／到港前提醒窗口（跟後備站）：到港前 10 分鐘、離港前 60 分鐘，用預計時間。
+     主頁唔用（checkFlightWatch 入面用 T1M_LOCAL_WATCH 閘住），主頁行為零變動。 */
+  function remindDue(typ, it, nowMs){
+    var f = it.f;
+    var t = eff(f);
+    if(!t || t === "—") return false;
+    var d = null;
+    try{ d = effDate(f); }catch(e){}
+    if(!d) d = it.sdate || "";
+    if(!d) return false;
+    var absMs = Date.parse(d + "T" + t + ":00+08:00");
+    if(isNaN(absMs)) return false;
+    var remMin = typ === "arrival" ? 10 : 60;
+    return nowMs >= absMs - remMin * 60000 && nowMs < absMs;
+  }
   function checkFlightWatch(){
-    if(window.__T1M_NO_WATCH) return;
+    if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     if(!flightWatchCount() || !DB) return;
     var fresh = [];
+    var remind = [];
     var changed = false;
     Object.keys(flightWatches).forEach(function(fid){
       try{
@@ -993,13 +1031,27 @@
           w.seenBay = bay;
           if(flightMiss[fid]) delete flightMiss[fid];
         }else if(!bay || bay === "—"){
-          /* M11：bay 閃失唔即刻清 seenBay，連續 3 轉都無先清 */
-          var mc = (flightMiss[fid] || 0) + 1;
-          if(mc >= 3){ w.seenBay = ""; delete flightMiss[fid]; }
-          else{ flightMiss[fid] = mc; }
+          if(T1M_LOCAL_WATCH){
+            /* 跟後備站：連續 3 轉兼至少 5 分鐘都無 bay 先清 seenBay，免手動密密刷新誤清再重彈 */
+            var _fm = flightMiss[fid];
+            if(!_fm || typeof _fm !== "object") _fm = flightMiss[fid] = {n:0, since:Date.now()};
+            _fm.n++;
+            if(_fm.n >= 3 && Date.now() - _fm.since >= 5 * 60 * 1000){ w.seenBay = ""; delete flightMiss[fid]; }
+          }else{
+            /* M11：bay 閃失唔即刻清 seenBay，連續 3 轉都無先清 */
+            var mc = (flightMiss[fid] || 0) + 1;
+            if(mc >= 3){ w.seenBay = ""; delete flightMiss[fid]; }
+            else{ flightMiss[fid] = mc; }
+          }
         }else{
           /* bay 無變：清 miss 計數 */
           if(flightMiss[fid]) delete flightMiss[fid];
+        }
+        /* T1M 起飛／到港前提醒：淨頁面 banner，唔推電話；每個關注淨彈一次（w.rem）。
+           窗口由 remindDue 計（用而家嘅預計時間，延誤改咗時間會跟住郁，未彈嗰陣）。 */
+        if(T1M_LOCAL_WATCH && !w.rem && remindDue(it.typ, it, Date.now())){
+          remind.push({fid:fid, typ:it.typ, f:it.f, bay:bay, sdate:it.sdate});
+          w.rem = 1;
         }
       }catch(e){
         /* Batch4 第20項：個別 watch 出錯唔中斷成個檢查，亦唔刪 watch——
@@ -1012,6 +1064,23 @@
     });
     saveFlightWatch();
     if(fresh.length) flightAlert(fresh);
+    if(remind.length) remindAlert(remind);
+  }
+  function remindAlert(list){
+    var html = list.map(function(it){
+      var dateLabel = "";
+      var w = flightWatches[it.fid];
+      var dispDate = it.sdate || (w && (w.sdate || w.date)) || "";
+      if(dispDate){
+        var parts = dispDate.split("-");
+        if(parts.length === 3) dateLabel = " (" + parts[1] + "/" + parts[2] + ")";
+      }
+      var bayTxt = (it.bay && it.bay !== "—") ? " · 泊位 <b>"+esc(it.bay)+"</b>" : "";
+      var whenTxt = it.typ === "arrival" ? "10 分鐘後到港" : "60 分鐘後起飛";
+      return "<div style='margin-bottom:6px'><b>"+esc(it.fid.split("|")[0])+"</b>"+esc(dateLabel)+" "+(it.typ === "arrival" ? "到港" : "離港")+"</div>"+
+        "<div>"+whenTxt+" · 時間 <b>"+esc(eff(it.f))+"</b>"+bayTxt+"</div>";
+    }).join("");
+    queueAlert("⏰ 即將到港／起飛", html);
   }
   function flightAlert(list){
     var html = list.map(function(it){

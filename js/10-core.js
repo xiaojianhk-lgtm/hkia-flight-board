@@ -39,10 +39,28 @@ function fetchDataJson(){
   /* T1M 專頁 config：t1m.html 經 window.__T1M_AIRLINES 傳航空公司名單、window.__T1M_WATCH_KEY 分開存備註；
      主頁唔設呢兩個 flag，行為完全唔變 */
   var T1M_AIRLINES = window.__T1M_AIRLINES || null;
+  var T1M_LOCAL_WATCH = !!(window.__T1M_NO_WATCH && window.__T1M_LOCAL_WATCH);
   var WATCH_KEY = window.__T1M_WATCH_KEY || "hkia-watch-v1";
   /* 次次預設客機，唔記住上次 */
   var expanded = false, detailKey = null, lastItems = [];
   var DATE_NAMES = ["昨天","今天","明天"];
+  /* 異步完成／收起動畫後重畫前統一 guard：編輯備註中／詳情開住／搜尋框 focus 緊／
+     關於 overlay 開住，一律唔重畫，免抹走未 save 嘅備註輸入同閂走詳情。
+     2026-12-14：repo 之前有兩處調用 renderIfIdle 但冇定義（跟後備站補返）。 */
+  function renderGuardBusy(){
+    try{
+      if((typeof noteEditingKey !== "undefined" && noteEditingKey) || detailKey) return true;
+      if(document.activeElement && document.activeElement.id === "q") return true;
+      var ov = $("aboutOverlay");
+      if(ov && ov.classList && ov.classList.contains("open")) return true;
+    }catch(e){}
+    return false;
+  }
+  function renderIfIdle(){
+    if(renderGuardBusy()) return false;
+    if(typeof render === "function") render();
+    return true;
+  }
 
   /* ---------- 備註／手動泊位（localStorage） ---------- */
   var WATCH = (function(){
@@ -680,15 +698,19 @@ function fetchDataJson(){
     if(f.cancelled) h += "<div><button class='nbtn' data-act='hide-flight' style='padding:6px 12px;font-size:13px;border-color:var(--red);color:var(--red);'>已取消</button></div>";
     var wk = watchKey(typ, f), w = WATCH[wk];
     var note = w ? (w.note || "") : "";
+    var fwFid = opId(f).toUpperCase();
+    /* Batch2 A：詳情掣「已關注」淨計顯示緊嗰個實例；另一日 watch 唔當呢班已關注 */
+    var _fwMi = function(w){ return w && (!w.sdate || !f._sdate || w.sdate === f._sdate); };
+    var fwOn = !!(typeof flightWatches !== "undefined" && (_fwMi(flightWatches[fwFid]) || _fwMi(flightWatches[fwFid + "|" + typ])));
+    var followBtn = "";
+    if(!window.__T1M_NO_WATCH || T1M_LOCAL_WATCH){
+      followBtn = "<button class='nbtn' data-act='flight-follow' style='padding:6px 12px;font-size:13px;" + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>";
+    }
+    /* T1M 有備註詳情檢視都直接出關注掣，唔使入編輯先撳到（2026-12-14 用戶要求） */
+    var followBtnSmall = T1M_LOCAL_WATCH
+      ? " <button class='nbtn' data-act='flight-follow' style='padding:2px 8px;font-size:12px;" + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>"
+      : "";
     if(noteEditingKey === wk){
-      var fwFid = opId(f).toUpperCase();
-      /* Batch2 A：詳情掣「已關注」淨計顯示緊嗰個實例；另一日 watch 唔當呢班已關注 */
-      var _fwMi = function(w){ return w && (!w.sdate || !f._sdate || w.sdate === f._sdate); };
-      var fwOn = !!(typeof flightWatches !== "undefined" && (_fwMi(flightWatches[fwFid]) || _fwMi(flightWatches[fwFid + "|" + typ])));
-      var followBtn = "";
-      if(!window.__T1M_NO_WATCH){
-        followBtn = "<button class='nbtn' data-act='flight-follow' style='padding:6px 12px;font-size:13px;" + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>";
-      }
       if(f.cargo){
         h += "<div class='notewrap'><span>泊位：</span><input id='standInput' class='noteinput' maxlength='10' style='width:35%;' value='"+esc(manualStand(typ,f)).replace(/"/g,"&quot;")+"' placeholder='手動輸入'>"+
              "<button class='nbtn' data-act='note-save' style='padding:6px 12px;font-size:13px;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' data-act='note-cancel' style='padding:6px 12px;font-size:13px;'>刪除</button>"+followBtn+"</div>";
@@ -697,7 +719,7 @@ function fetchDataJson(){
              "<button class='nbtn' data-act='note-save' style='padding:6px 12px;font-size:13px;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' data-act='note-cancel' style='padding:6px 12px;font-size:13px;'>刪除</button>"+followBtn+"</div>";
       }
     }else if(note){
-      h += "<div><span>備註：</span>"+esc(note)+" <button class='nbtn' data-act='note-edit' style='padding:2px 8px;font-size:12px;'>編輯</button></div>";
+      h += "<div><span>備註：</span>"+esc(note)+" <button class='nbtn' data-act='note-edit' style='padding:2px 8px;font-size:12px;'>編輯</button>"+followBtnSmall+"</div>";
     }
     /* 變動狀態（2026-12-08，T1M）：時間／bay 行要括號顯示變動鐘點、下面已讀行要判斷，呢度計一次，兩邊共用；主頁唔用（括號用 T1M_AIRLINES 閘住） */
         var cr = changeRed(typ, f);
