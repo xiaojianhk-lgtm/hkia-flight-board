@@ -579,7 +579,7 @@
       noteScrollId = t.identifier; noteScrollSX = t.clientX; noteScrollSY = t.clientY;
     }, {passive:true});
     document.addEventListener("touchmove", function(e){
-      if(noteScrollId === null || !noteEditingKey) return;
+      if(noteScrollId === null || (!noteEditingKey && !detailKey)) return; /* 2026-12-13：有備註詳情檢視都滑動收起，同編輯器一致 */
       if(e.touches.length > 1){ noteScrollId = null; return; }
       var t = null;
       for(var i = 0; i < e.touches.length; i++) if(e.touches[i].identifier === noteScrollId) t = e.touches[i];
@@ -591,7 +591,19 @@
         noteScrollId = null;
         cancelNoteOpen();
         var drow = document.querySelector("tr.drow");
-        commitNote(drow || null, true);
+        if(noteEditingKey){ commitNote(drow || null, true); }
+        else{
+          /* 詳情檢視（有備註未入編輯）：滑動收起，收起動畫同編輯器一樣 */
+          detailKey = null;
+          var dd = drow ? drow.querySelector(".ddetail") : null;
+          if(drow && dd){
+            dd.style.maxHeight = dd.scrollHeight + "px";
+            void dd.offsetHeight;
+            drow.classList.add("closing");
+            dd.style.maxHeight = "0px";
+            setTimeout(function(){ renderIfIdle(); }, 260);
+          } else render();
+        }
       }
     }, {passive:true});
     document.addEventListener("touchend", function(){ noteScrollId = null; }, {passive:true});
