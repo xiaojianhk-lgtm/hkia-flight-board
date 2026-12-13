@@ -268,6 +268,20 @@
     };
   }
   var followBusy = makeBusyGuard();
+  /* 詳情檢視收起動畫（2026-12-13 用戶要求統一）：同編輯器 commitNote 收起一樣，
+     260ms 收起先 render；期間開新詳情就唔好俾延遲 render 抹走（renderIfIdle 擋）。 */
+  function closeDetailAnimated(){
+    detailKey = null;
+    var drow = document.querySelector("tr.drow");
+    var dd = drow ? drow.querySelector(".ddetail") : null;
+    if(drow && dd){
+      dd.style.maxHeight = dd.scrollHeight + "px";
+      void dd.offsetHeight;
+      drow.classList.add("closing");
+      dd.style.maxHeight = "0px";
+      setTimeout(function(){ renderIfIdle(); }, 260);
+    } else render();
+  }
   var _rows = $("rows");
   if(_rows) _rows.addEventListener("click", function(e){
     if(Date.now() < suppressUntil) return;
@@ -393,7 +407,11 @@
     cancelNoteOpen();  /* 新一下 tap，之前排緊嘅開編輯器取消 */
     /* 2026-12-13 用戶要求（後備站同步 T1M）：詳情檢視開住撳另一班淨係收起，
        唔順手開埋撳嗰班。主頁唔郁，維持原本切換行為。 */
+<<<<<<< Updated upstream
     if(window.__T1M_NO_WATCH && detailKey && detailKey !== k){ detailKey = null; render(); return; }
+=======
+    if(window.__T1M_NO_WATCH && detailKey && detailKey !== k){ closeDetailAnimated(); return; }
+>>>>>>> Stashed changes
     /* 撳冇備注嘅航班：等 300ms 確認唔係雙擊先開備註編輯器（做法 1，2026-11-17；唔自動彈鍵盤，點輸入框先彈；2026-11-20 由 400ms 縮到 300ms，單擊反應快啲，雙擊窗口同步縮到 300ms） */
     if(!hasNote(it.typ, it.f)){
       noteOpenKey = k;
@@ -407,6 +425,7 @@
       }, 300);
       return;
     }
+    if(window.__T1M_NO_WATCH && detailKey === k){ closeDetailAnimated(); return; }
     detailKey = (detailKey === k) ? null : k;
     render();
   });
