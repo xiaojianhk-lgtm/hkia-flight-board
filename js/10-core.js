@@ -49,20 +49,12 @@ function fetchDataJson(){
     try{
       var w = JSON.parse(localStorage.getItem(WATCH_KEY));
       if(!w || typeof w !== "object" || Array.isArray(w)) w = {};
-      /* Batch2 E：舊無日期 ack key（ack|方向|航班）永不過期，會壓住之後日子嘅紅。
-         載入時改寫做 ack|今日|方向|航班——保留今日已讀唔突然返紅，之後按日過期清理。 */
-      var _todayAck = new Date(Date.now() + 8*3600*1000).toISOString().slice(0, 10);
+      /* 舊無日期 ack key（ack|方向|航班）：2026-12-13 CX663 證實搬做今日會跨日壓紅
+         （舊已讀 bay 啱啱同今日一樣，bay 唔紅但時間紅）。改為載入即刪，
+         已讀只認當日嗰班；舊 key 冇咗最多係嗰班紅返嚟，再撳一次已讀就得。
+         後備站同日已修，呢度同步 T1M（主頁冇已讀，行為唔變）。 */
       Object.keys(w).forEach(function(k){
-        var mAck = /^ack\|(arrival|departure)\|(.+)$/.exec(k);
-        if(mAck && w[k] && typeof w[k] === "object"){
-          var nkAck = "ack|" + _todayAck + "|" + mAck[1] + "|" + mAck[2];
-          if(!w[nkAck]) w[nkAck] = w[k];
-          else{
-            if(!w[nkAck].ackStand && w[k].ackStand) w[nkAck].ackStand = w[k].ackStand;
-            if(!w[nkAck].ackEst && w[k].ackEst) w[nkAck].ackEst = w[k].ackEst;
-          }
-          delete w[k];
-        }
+        if(/^ack\|(arrival|departure)\|(.+)$/.test(k)) delete w[k];
       });
       Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !w[k].insp && !w[k].ackStand && !w[k].ackEst)) delete w[k]; });
       return w;
@@ -158,23 +150,22 @@ function fetchDataJson(){
     return { time: time, bay: bay };
   }
   function ackChange(typ, f){
+    /* 2026-12-13 CX663：bay／時間已讀一齊寫，唔好邊樣有先寫邊樣——
+       唔係會出現 bay 唔紅、時間紅嘅半截已讀。嗰刻冇 est 就記原定 eta，
+       之後真係改時間先再紅；冇 bay 就記空。後備站同日已修，同步 T1M。 */
+    var ackStandV = (f.stand && f.stand !== "—") ? f.stand : "";
+    var ackEstV = "";
+    if(typ === "departure") ackEstV = (f.est && f.est !== "—") ? f.est : (f.eta || "");
+    else ackEstV = ((f.ata && f.ata !== "—") ? f.ata : (f.est && f.est !== "—" ? f.est : "")) || "";
     var k = watchKey(typ, f);
     if(!WATCH[k]) WATCH[k] = {};
-    if(f.stand && f.stand !== "—") WATCH[k].ackStand = f.stand;
-    if(typ === "departure" && f.est && f.est !== "—") WATCH[k].ackEst = f.est;
-    if(typ === "arrival"){
-      var curA = (f.ata && f.ata !== "—") ? f.ata : (f.est && f.est !== "—" ? f.est : null);
-      if(curA) WATCH[k].ackEst = curA;
-    }
+    WATCH[k].ackStand = ackStandV;
+    WATCH[k].ackEst = ackEstV;
     var ak = ackKey(typ, f);
     if(ak){
       if(!WATCH[ak]) WATCH[ak] = {};
-      if(f.stand && f.stand !== "—") WATCH[ak].ackStand = f.stand;
-      if(typ === "departure" && f.est && f.est !== "—") WATCH[ak].ackEst = f.est;
-      if(typ === "arrival"){
-        var curA2 = (f.ata && f.ata !== "—") ? f.ata : (f.est && f.est !== "—" ? f.est : null);
-        if(curA2) WATCH[ak].ackEst = curA2;
-      }
+      WATCH[ak].ackStand = ackStandV;
+      WATCH[ak].ackEst = ackEstV;
     }
     saveWatch();
   }
