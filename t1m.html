@@ -187,18 +187,20 @@ try{
   .ts-single{display:flex; align-items:center; gap:8px; line-height:1.2; align-self:flex-end;}
   /* LED 七段管時鐘（2026-11-28）：左上角時間，青綠（跟網站 accent2／國泰綠：淺色 #006b6e／深夜 #54c1b3） */
   .ts-led{display:flex; align-items:center; gap:2px; flex:0 0 auto; align-self:flex-end;}
-  .seg{width:14px; height:24px; position:relative; flex:0 0 auto;}
+  /* LED 放大至 31px 高（2026-12-14 用戶要求）：同旁邊數據更新時間兩行
+     （約 31px）齊頭齊底；闊度跟屏闊縮，窄屏唔爆行。段位用百分比跟住縮。 */
+  .seg{width:min(17px,4.23vw); height:min(31px,7.71vw); position:relative; flex:0 0 auto;}
   .seg i{position:absolute; border-radius:2px; background:var(--accent2); opacity:.08;}
   .seg i.on{opacity:1; box-shadow:0 0 5px var(--accent2);}
-  .seg .a{top:0; left:2px; right:2px; height:3px;}
-  .seg .g{top:50%; left:2px; right:2px; height:3px; transform:translateY(-50%);}
-  .seg .d{bottom:0; left:2px; right:2px; height:3px;}
-  .seg .f{top:2px; left:0; width:3px; height:8px;}
-  .seg .b{top:2px; right:0; width:3px; height:8px;}
-  .seg .e{bottom:2px; left:0; width:3px; height:8px;}
-  .seg .c{bottom:2px; right:0; width:3px; height:8px;}
-  .lcolon{width:7px; flex:0 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;}
-  .lcolon i{width:3px; height:3px; border-radius:50%; background:var(--accent2); box-shadow:0 0 4px var(--accent2); display:block;}
+  .seg .a{top:0; left:15%; right:15%; height:13%;}
+  .seg .g{top:50%; left:15%; right:15%; height:13%; transform:translateY(-50%);}
+  .seg .d{bottom:0; left:15%; right:15%; height:13%;}
+  .seg .f{top:9%; left:0; width:21%; height:35%;}
+  .seg .b{top:9%; right:0; width:21%; height:35%;}
+  .seg .e{bottom:9%; left:0; width:21%; height:35%;}
+  .seg .c{bottom:9%; right:0; width:21%; height:35%;}
+  .lcolon{width:min(8px,2vw); flex:0 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;}
+  .lcolon i{width:4px; height:4px; border-radius:50%; background:var(--accent2); box-shadow:0 0 4px var(--accent2); display:block;}
   .lcolon.blink i{opacity:.25; box-shadow:none;}
   .ts-upd{display:flex; flex-direction:column; align-items:center; line-height:1.25; font-size:11px; color:var(--muted); white-space:nowrap;}
   .ts-upd b{color:var(--accent); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums;}
@@ -313,6 +315,9 @@ try{
     .tglgroup{gap:6px;}
   }
   /* M23：≤360px 窄屏 .ts 單行唔爆（320px 都要得）：時間縮細、掣縮細、更新時間准 ellipsis */
+  @media (max-width:400px){
+    .tsbtns{gap:8px;}
+  }
   @media (max-width:360px){
     #stickyTs{gap:4px;}
     .ts-single{flex:1 1 auto; min-width:0; gap:4px;}
