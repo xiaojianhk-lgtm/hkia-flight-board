@@ -68,7 +68,7 @@ try{
   html.locked header, html.locked .stickybar, html.locked main, html.locked #fabSearch{ visibility:hidden; }
   /* 大字模式（長者用）：淨係航班表放大，頂部唔郁 */
   html.large table{font-size:clamp(14px, 4.2vw, 17px) !important;}
-  html.large thead th{font-size:1em; padding:3px 4px 10px;}
+  html.large thead th{font-size:1em; padding:1px 4px 10px;}
   html.large tbody td{padding:10px 4px;}
   /* 大字模式：APT 細一號等 3 個字母顯示晒；到港離港英文細啲唔逼埋 */
   html.large td.apc{font-size:.82em; letter-spacing:0;}
@@ -169,7 +169,8 @@ try{
   @media (min-width:768px){ #fabSearch{ display:none; } }
   /* 固定區四行行距統一 8px（2026-12-14 用戶要求）：第一行底 padding 8；
      第二行 margin-bottom 0＋搜尋行上 padding 8；搜尋框底 padding 6
-     －標題欄 sticky 重疊 1＋標題上 padding 3，搜尋框至標題字亦係 8。 */
+     ＋固定欄底邊 1＋標題上 padding 1，搜尋框至標題字亦係 8。
+     標題欄 sticky top 用足 --barH（唔減 1），未捲動同黐住嗰陣都係 8。 */
   #stickyTs{padding:2px 0 8px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .ts{font-size:12px; color:var(--muted); margin-top:2px;}
   .ts b{color:var(--accent); font-weight:600;}
@@ -328,8 +329,8 @@ try{
   /* 基準：iPhone 17 Pro 402px 闊時 13px；其他機按比例自動縮放 */
   table{width:100%; border-collapse:collapse; font-size:clamp(11.5px, 3.233vw, 14.5px); font-variant-numeric:tabular-nums; table-layout:fixed;}
   thead th{
-    position:sticky; top:calc(var(--barH,0px) - 1px); background:var(--card); z-index:5;
-    font-size:.846em; padding:3px 4px 8px; border-bottom:2px solid var(--line);
+    position:sticky; top:var(--barH,0px); background:var(--card); z-index:5;
+    font-size:.846em; padding:1px 4px 8px; border-bottom:2px solid var(--line);
     text-align:left; white-space:nowrap; color:var(--text); letter-spacing:1px;
     vertical-align:baseline;
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
