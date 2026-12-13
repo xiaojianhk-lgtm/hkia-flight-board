@@ -68,7 +68,7 @@ try{
   html.locked header, html.locked .stickybar, html.locked main, html.locked #fabSearch{ visibility:hidden; }
   /* 大字模式（長者用）：淨係航班表放大，頂部唔郁 */
   html.large table{font-size:clamp(14px, 4.2vw, 17px) !important;}
-  html.large thead th{font-size:1em; padding:12px 4px 10px;}
+  html.large thead th{font-size:1em; padding:3px 4px 10px;}
   html.large tbody td{padding:10px 4px;}
   /* 大字模式：APT 細一號等 3 個字母顯示晒；到港離港英文細啲唔逼埋 */
   html.large td.apc{font-size:.82em; letter-spacing:0;}
@@ -167,7 +167,10 @@ try{
   [data-theme="dark"] #fabSearch{ border-color:rgba(255,255,255,.16); background:rgba(16,36,56,.45); box-shadow:0 4px 12px rgba(0,0,0,.3); }
   /* 桌面版：頂部搜尋列已經夠用，右下角浮動搜尋掣隱藏 */
   @media (min-width:768px){ #fabSearch{ display:none; } }
-  #stickyTs{padding:2px 0 4px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  /* 固定區四行行距統一 8px（2026-12-14 用戶要求）：第一行底 padding 8；
+     第二行 margin-bottom 0＋搜尋行上 padding 8；搜尋框底 padding 6
+     －標題欄 sticky 重疊 1＋標題上 padding 3，搜尋框至標題字亦係 8。 */
+  #stickyTs{padding:2px 0 8px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .ts{font-size:12px; color:var(--muted); margin-top:2px;}
   .ts b{color:var(--accent); font-weight:600;}
   .tsbtns{display:flex; gap:14px; align-items:center; flex:0 0 auto;}
@@ -205,7 +208,7 @@ try{
   @keyframes headTsBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
   #headTs.stale { color: var(--red); animation: headTsBlink 1s ease-in-out infinite; }
   /* 2026-12-07：固定欄左右各 8px（同表格邊線齊頭） */
-  .dates{display:flex; gap:8px; padding:0; margin-bottom:2px;}
+  .dates{display:flex; gap:8px; padding:0; margin-bottom:0;}
   .dates button{
     flex:1; background:transparent; border:1.5px solid var(--line); color:var(--muted); height:36px; box-sizing:border-box;
     border-radius:10px; padding:3px 4px; font-size:11px; cursor:pointer; line-height:1.3; letter-spacing:1px;
@@ -326,7 +329,7 @@ try{
   table{width:100%; border-collapse:collapse; font-size:clamp(11.5px, 3.233vw, 14.5px); font-variant-numeric:tabular-nums; table-layout:fixed;}
   thead th{
     position:sticky; top:calc(var(--barH,0px) - 1px); background:var(--card); z-index:5;
-    font-size:.846em; padding:9px 4px 8px; border-bottom:2px solid var(--line);
+    font-size:.846em; padding:3px 4px 8px; border-bottom:2px solid var(--line);
     text-align:left; white-space:nowrap; color:var(--text); letter-spacing:1px;
     vertical-align:baseline;
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
