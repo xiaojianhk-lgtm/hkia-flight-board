@@ -167,10 +167,11 @@ try{
   [data-theme="dark"] #fabSearch{ border-color:rgba(255,255,255,.16); background:rgba(16,36,56,.45); box-shadow:0 4px 12px rgba(0,0,0,.3); }
   /* 桌面版：頂部搜尋列已經夠用，右下角浮動搜尋掣隱藏 */
   @media (min-width:768px){ #fabSearch{ display:none; } }
-  /* 固定區四行行距統一 8px（2026-12-14 用戶要求）：第一行底 padding 8；
-     第二行 margin-bottom 0＋搜尋行上 padding 8；搜尋框底 padding 6
-     ＋固定欄底邊 1＋標題上 padding 1，搜尋框至標題字亦係 8。
-     標題欄 sticky top 用足 --barH（唔減 1），未捲動同黐住嗰陣都係 8。 */
+  /* 固定區四行視覺行距統一 8px（2026-12-14 用戶圈圖要求）：第一行底
+     padding 8，LED 同左組貼底（align-self:flex-end）令 LED 底同掣底齊，
+     LED 至日期框亦係 8；第二行 margin-bottom 0＋搜尋行上 padding 8；
+     搜尋框底 padding 7＋固定欄底邊 1，搜尋框至標題欄底色帶亦係 8。
+     標題欄 sticky top 用足 --barH，未捲動同黐住嗰陣都係 8。 */
   #stickyTs{padding:2px 0 8px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .ts{font-size:12px; color:var(--muted); margin-top:2px;}
   .ts b{color:var(--accent); font-weight:600;}
@@ -183,9 +184,9 @@ try{
   .tsbtn:active{transform:scale(.92);}
   .tsbtn svg{width:19px; height:19px;}
   /* .ts 行重新設計：左邊兩組疊埋（時間組＋天氣班數組），右邊三個掣唔郁 */
-  .ts-single{display:flex; align-items:center; gap:8px; line-height:1.2;}
+  .ts-single{display:flex; align-items:center; gap:8px; line-height:1.2; align-self:flex-end;}
   /* LED 七段管時鐘（2026-11-28）：左上角時間，青綠（跟網站 accent2／國泰綠：淺色 #006b6e／深夜 #54c1b3） */
-  .ts-led{display:flex; align-items:center; gap:2px; flex:0 0 auto;}
+  .ts-led{display:flex; align-items:center; gap:2px; flex:0 0 auto; align-self:flex-end;}
   .seg{width:14px; height:24px; position:relative; flex:0 0 auto;}
   .seg i{position:absolute; border-radius:2px; background:var(--accent2); opacity:.08;}
   .seg i.on{opacity:1; box-shadow:0 0 5px var(--accent2);}
@@ -228,7 +229,7 @@ try{
   .modeseg button:last-child{border-radius:0 10px 10px 0; margin-left:-1.5px;}
   .modeseg button.on{color:var(--accent2); font-weight:700; border-color:var(--accent2); position:relative; z-index:1;}
   
-  .searchrow{padding:8px 0 6px;}
+  .searchrow{padding:8px 0 7px;}
   /* 「已關注 xxx」pill 已刪（JS 死碼 2026-12-12 Batch5 清走；關注本身照運作，改用關注中卡片） */
   /* 泊位到位提醒 */
   #watchalert{
