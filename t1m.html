@@ -68,7 +68,7 @@ try{
   html.locked header, html.locked .stickybar, html.locked main, html.locked #fabSearch{ visibility:hidden; }
   /* 大字模式（長者用）：淨係航班表放大，頂部唔郁 */
   html.large table{font-size:clamp(14px, 4.2vw, 17px) !important;}
-  html.large thead th{font-size:1em; padding:1px 4px 10px;}
+  html.large thead th{font-size:1em; padding:0 4px;}
   html.large tbody td{padding:10px 4px;}
   /* 大字模式：APT 細一號等 3 個字母顯示晒；到港離港英文細啲唔逼埋 */
   html.large td.apc{font-size:.82em; letter-spacing:0;}
@@ -213,9 +213,11 @@ try{
   #headTs.stale { color: var(--red); animation: headTsBlink 1s ease-in-out infinite; }
   /* 2026-12-07：固定欄左右各 8px（同表格邊線齊頭） */
   .dates{display:flex; gap:8px; padding:0; margin-bottom:0;}
+  /* 日期／搜尋／標題三行高度統一 40px（2026-12-14 用戶要求，跟搜尋欄高度） */
   .dates button{
-    flex:1; background:transparent; border:1.5px solid var(--line); color:var(--muted); height:36px; box-sizing:border-box;
-    border-radius:10px; padding:3px 4px; font-size:11px; cursor:pointer; line-height:1.3; letter-spacing:1px;
+    flex:1; background:transparent; border:1.5px solid var(--line); color:var(--muted); height:40px; box-sizing:border-box;
+    border-radius:10px; padding:0 4px; font-size:11px; cursor:pointer; line-height:1.3; letter-spacing:1px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
   }
   .dates button small{font-size:10px; opacity:.8;}
   .dates button.on{border-color:var(--accent2); color:var(--accent2); font-weight:600; background:rgba(84,193,179,.16);}
@@ -251,8 +253,8 @@ try{
   }
   .swrap{position:relative;}
   .swrap input{
-    width:100%; background:var(--input-bg); border:1px solid var(--line); border-radius:8px;
-    color:var(--text); font-size:16px; padding:9px 160px 9px 12px; outline:none;
+    width:100%; height:40px; box-sizing:border-box; background:var(--input-bg); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); font-size:16px; padding:0 160px 0 12px; outline:none;
   }
 
   .swrap input::placeholder{color:var(--placeholder); font-size:15px;}
@@ -336,9 +338,10 @@ try{
   table{width:100%; border-collapse:collapse; font-size:clamp(11.5px, 3.233vw, 14.5px); font-variant-numeric:tabular-nums; table-layout:fixed;}
   thead th{
     position:sticky; top:var(--barH,0px); background:var(--card); z-index:5;
-    font-size:.846em; padding:1px 4px 8px; border-bottom:2px solid var(--line);
+    height:40px; box-sizing:border-box;
+    font-size:.846em; padding:0 4px; border-bottom:2px solid var(--line);
     text-align:left; white-space:nowrap; color:var(--text); letter-spacing:1px;
-    vertical-align:baseline;
+    vertical-align:middle;
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   }
   thead th.on{border-bottom:2px solid var(--cxgreen);}
