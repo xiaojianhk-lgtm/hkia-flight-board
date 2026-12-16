@@ -362,6 +362,13 @@ try{
   @media (hover:hover){ tbody tr.rw:hover td{background:rgba(128,128,128,.12);} }
   td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，✓ 唔夠位可以借用 */
   .tmark.inspk{color:var(--red); opacity:1; font-size:14px;}
+  /* 組數（2026-12-16 由後備站移植，淨 T1M）：膠囊低調灰藍、選擇膠囊、同組金底高亮 */
+  .teamtxt{display:inline-block;background:#e8edf1;color:#54626e;font-weight:600;font-size:11px;padding:1px 6px;letter-spacing:-.2px;border-radius:999px;border:1px solid #cfd8df;}
+  [data-theme="dark"] .teamtxt{background:#26313c;color:#a7b6c2;border-color:#3a4753;}
+  .teamchip{display:inline-block;background:var(--input-bg);color:var(--text);border:1px solid var(--line);font-weight:600;font-size:13px;padding:5px 12px;border-radius:999px;margin:0 5px 6px 0;cursor:pointer;}
+  .teamchip.recent{border-color:var(--accent2);color:var(--accent2);}
+  .teamchip.edit{color:var(--muted);font-weight:400;}
+  tbody tr.rw.teamhl td{background:rgba(255,193,7,.30) !important;}
   .insp-ell{position:relative; display:inline-block;}
   .insp-ell::after{content:""; position:absolute; top:-3px; right:-9px; bottom:-3px; left:-9px; border:2px solid var(--red); border-radius:50%; pointer-events:none;}
   .twrap{position:relative; display:inline-block;}
@@ -693,7 +700,7 @@ try{(function(){
     <h3>關於航班資訊</h3>
     <h4>操作</h4>
     <ul>
-      <li>點擊航班：可添加備註，僅儲存於本機；添加備註會自動關注。</li>
+      <li>點擊航班：可添加備註及組數，僅儲存於本機；添加備註會自動關注。組數每日 05:00 清空，長按組數可高亮同組航班。</li>
       <li>航班詳情撳「關注」：泊位出現／更改、到港前 10 分鐘或離港前 60 分鐘，開住頁面會彈提醒。關注僅儲存於本機，不設推送。</li>
       <li>雙擊：返回時間線。</li>
     </ul>

@@ -1,6 +1,7 @@
 /* HKIA flight board - 20-render.js */
 
   function render(){
+    if(TEAM_ON) clearTeamsIfNewDay(); /* 組數 05:00 日界線清空（淨 T1M） */
     if(!$("rows") || !$("expandBar") || !$("expandBtn")) return;  /* L2：必要元素缺失就早退，免 crash */
     var items = merged();
     /* 而家位置（sk 時間軸，同排序一致；時間線同 50 班 window 都用佢） */
@@ -51,7 +52,7 @@
       var fwId = ""; try{ fwId = opId(f).toUpperCase(); }catch(e){}
       var isFw = false;
       try{ if(typeof flightWatches !== "undefined" && (flightWatches[fwId] || flightWatches[fwId + "|" + typ])) isFw = true; }catch(e){}
-      var cls = "rw"+(typ==="arrival"?" arr":" dep")+(hn?" noted":"")+(f.cancelled?" cancelled":"");
+      var cls = "rw"+(typ==="arrival"?" arr":" dep")+(hn?" noted":"")+(f.cancelled?" cancelled":"")+((TEAM_ON && hlTeam && teamList(typ,f).indexOf(hlTeam)!==-1)?" teamhl":"");
       var key = itemKey(it);
       var ilv = inspLevel(typ, f);
       var adir = "<span class='adir'>"+(typ==="arrival"?"↓":"↑")+"</span>";
@@ -59,16 +60,20 @@
       /* v225：有本地機尾號先畫兩行細字，冇／出錯一律畫返航點（50-reg.js 載入失敗都唔會死頁） */
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
       try{ if(typeof regApcCell === "function") apcHtml = regApcCell(typ,f); }catch(e){}
+      /* 組數膠囊出對面時間欄、有組數 Bay 紅圈圈住（淨 T1M，跟後備站；主頁 teamOf 回空，輸出同舊版一樣） */
+      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt'"+(teamList(typ,f).length>1?" style='font-size:10px;padding:1px 5px;'":"")+">"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
+      var bayCell = "<td class='bayc'>"+(teamOf(typ,f)?"<span class='insp-ell'>"+standHtml(typ,f)+"</span>":standHtml(typ,f))+"</td>";
+      var rowKeyAttr = TEAM_ON ? " data-key='"+esc(key)+"'" : "";
       if(typ === 'arrival'){
-        html += "<tr class='"+cls+"' data-k='"+i+"'>"+fidCell+"<td></td>"+
+        html += "<tr class='"+cls+"' data-k='"+i+"'"+rowKeyAttr+">"+fidCell+"<td></td>"+
                 apcHtml+
-                "<td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+arrTimeHtml(f)+"</span></td><td class='tcol'></td>"+
-                "<td class='bayc'>"+standHtml(typ,f)+"</td></tr>";
+                "<td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+arrTimeHtml(f)+"</span></td>"+teamCell+
+                bayCell+"</tr>";
       }else{
-        html += "<tr class='"+cls+"' data-k='"+i+"'><td>"+adir+"</td>"+fidCell+
+        html += "<tr class='"+cls+"' data-k='"+i+"'"+rowKeyAttr+"><td>"+adir+"</td>"+fidCell+
                 apcHtml+
-                "<td class='tcol'></td><td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+depTimeHtml(f)+"</span></td>"+
-                "<td class='bayc'>"+standHtml(typ,f)+"</td></tr>";
+                teamCell+"<td class='time tcol'><span class='twrap"+(ilv>=2?" insp-ell":"")+"'>"+depTimeHtml(f)+"</span></td>"+
+                bayCell+"</tr>";
       }
       if(detailKey === key){
         html += "<tr class='drow'><td colspan='6'><div class='ddetail'>"+detailInner(typ,f)+"</div></td></tr>";
@@ -112,7 +117,14 @@
     /* 同一班機有兩行（延誤跨日）嗰陣會有兩個輸入框：逐個掛 Enter 監聽，撳 Enter 嗰陣傳返嗰個輸入框，等 commitNote 讀啱格 */
     var nis = document.querySelectorAll("#rows input.noteinput");
     for(var ni2 = 0; ni2 < nis.length; ni2++){
-      nis[ni2].addEventListener("keydown", function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); commitNote(ev.target); } });
+      nis[ni2].addEventListener("keydown", function(ev){
+        if(ev.key !== "Enter") return;
+        ev.preventDefault();
+        if(ev.target.id === "teamListInput"){
+          var b = document.querySelector("[data-act='team-save-list']");
+          if(b) b.click();
+        } else commitNote(ev.target);
+      });
     }
     var ni = $("noteInput") || $("standInput");
     if(noteFocus){ noteFocus = false; try{ if(ni) ni.focus(); }catch(e){} }
@@ -172,21 +184,31 @@
         if(nx && nx.classList && nx.classList.contains("drow")) wrap = nx;
       }
     }
+    var ti = null;
     if(wrap){
       var inp = wrap.querySelector("input.noteinput");
       if(inp){ if(inp.id === "standInput") si = inp; else ni = inp; }
+      if(TEAM_ON) ti = wrap.querySelector("#teamInput");
     }
     if(!ni) ni = $("noteInput");
     if(!si) si = $("standInput");
+    if(TEAM_ON && !ti) ti = $("teamInput");
     if(k){
       WATCH[k] = WATCH[k] || {};
       var hadNote = !!(WATCH[k] && WATCH[k].note);
       if(ni){ var v = ni.value.trim(); if(v) WATCH[k].note = v; else delete WATCH[k].note; }
       if(si){ var s = si.value.trim().toUpperCase(); if(s) WATCH[k].stand = s; else delete WATCH[k].stand; }
+      if(TEAM_ON && ti){
+        /* 組數保存（跟後備站）：空格／逗號分隔、自動大寫、每組限 6 字、最多兩組 */
+        var parts = ti.value.split(/[\s,，、·]+/).map(function(x){ return x.trim().toUpperCase().slice(0,6); }).filter(Boolean).slice(0,2);
+        if(parts.length){ WATCH[k].team = parts.join(" "); parts.forEach(pushTeamRecent); }
+        else delete WATCH[k].team;
+      }
       var hasNoteNow = !!(WATCH[k] && WATCH[k].note);
-      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry */
+      if(!WATCH[k].note && !WATCH[k].stand && !(TEAM_ON && WATCH[k].team) && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry；T1M 有組數都唔刪 */
       saveWatch();
-      if(!(WATCH[k] && WATCH[k].note)) detailKey = null;
+      if(TEAM_ON) detailKey = null; /* T1M 跟後備站：保存一律收起詳情（主頁維持舊行為） */
+      else if(!(WATCH[k] && WATCH[k].note)) detailKey = null;
       /* 備註 ↔ 關注聯動：新加備註自動關注；刪備註嗰陣若果關注係自動加嘅就一齊取消 */
       if(hasNoteNow && !hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, true);
       else if(!hasNoteNow && hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, false);
@@ -204,19 +226,34 @@
         } else {
           drow.classList.add("closing");
         }
-        setTimeout(function(){ render(); }, 260);
+        setTimeout(function(){ if(TEAM_ON){ renderIfIdle(); scrollRowToTop(k); } else render(); }, 270);
         return;
       }
     }
     render();
+    if(TEAM_ON && detailKey === null && k) scrollRowToTop(k);
+  }
+  /* 保存收起後，該航班捲到標題欄下第一行（淨 T1M，跟後備站 2026-12-16 用戶要求） */
+  function scrollRowToTop(k){
+    if(!TEAM_ON || !k) return;
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    setTimeout(function(){ requestAnimationFrame(function(){
+      var row = document.querySelector("#rows tr.rw[data-key='"+k.replace(/'/g,"")+"']");
+      if(!row) return;
+      var sb = document.querySelector(".stickybar");
+      var th = document.querySelector("thead");
+      var offset = (sb ? sb.getBoundingClientRect().bottom : 0) + (th ? th.offsetHeight : 0);
+      var top = window.scrollY + row.getBoundingClientRect().top - offset;
+      window.scrollTo({top: Math.max(0, top), behavior: "auto"});
+    }); }, 380);
   }
   function deleteNote(typ, f){
     var k = noteEditingKey;
     noteEditingKey = null;
     if(k && WATCH[k]){
       var hadNote = !!(WATCH[k] && WATCH[k].note);
-      if(f && f.cargo) delete WATCH[k].stand; else delete WATCH[k].note;
-      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry */
+      if(f && f.cargo) delete WATCH[k].stand; else delete WATCH[k].note; /* 刪備註保留組數（跟後備站） */
+      if(!WATCH[k].note && !WATCH[k].stand && !(TEAM_ON && WATCH[k].team) && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry；T1M 有組數都唔刪 */
       saveWatch();
       /* 備註 ↔ 關注聯動：刪備註嗰陣，若果關注係備註自動加嘅就一齊取消（貨機手動泊位唔係備註，唔觸發） */
       if(hadNote && !(f && f.cargo) && typeof syncNoteWatch === "function") syncNoteWatch(k, false);

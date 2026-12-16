@@ -268,6 +268,71 @@
     };
   }
   var followBusy = makeBusyGuard();
+  /* 組數輸入（淨 T1M，跟後備站）：英文自動大寫＋前綴自動完成篩選膠囊；
+     有內容嗰陣提示字換成保存＋刪除掣；點按組數框顯示選擇 */
+  document.addEventListener("input", function(e){
+    if(!TEAM_ON) return;
+    if(e.target && e.target.id === "teamInput"){
+      var up = e.target.value.toUpperCase();
+      if(up !== e.target.value){
+        var pos = e.target.selectionStart;
+        e.target.value = up;
+        try{ e.target.setSelectionRange(pos, pos); }catch(err){}
+      }
+      var tok = (e.target.value.split(/\s+/).pop() || "");
+      var tc = $("teamChips");
+      if(tc){
+        if(tok){ tc.style.display = "block"; }
+        tc.querySelectorAll(".teamchip[data-v]").forEach(function(c){
+          c.style.display = (!tok || c.getAttribute("data-v").toUpperCase().indexOf(tok) === 0) ? "" : "none";
+        });
+        tc.querySelectorAll(".teamgroup").forEach(function(gr){
+          if(!tok){ gr.style.display = "none"; return; }
+          var any = false;
+          gr.querySelectorAll(".teamchip[data-v]").forEach(function(c){ if(c.style.display !== "none") any = true; });
+          gr.style.display = any ? "inline" : "none";
+        });
+      }
+    }
+    if(e.target && e.target.id === "teamInput" && e.target.value.trim()){
+      var hint = $("teamHint");
+      if(hint){
+        var frag = document.createDocumentFragment();
+        var sv = document.createElement("button");
+        sv.className = "nbtn"; sv.setAttribute("data-act", "note-save");
+        sv.setAttribute("style", "padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);");
+        sv.textContent = "保存";
+        var b = document.createElement("button");
+        b.className = "nbtn"; b.id = "teamClearBtn";
+        b.setAttribute("data-act", "team-clear");
+        b.setAttribute("style", "padding:6px 10px;font-size:13px;white-space:nowrap;");
+        b.textContent = "刪除";
+        frag.appendChild(sv); frag.appendChild(b);
+        hint.replaceWith(frag);
+      }
+    }
+  });
+  document.addEventListener("focusin", function(e){
+    if(!TEAM_ON) return;
+    if(e.target && e.target.id === "teamInput"){
+      var tc = $("teamChips"); if(tc) tc.style.display = "block";
+    }
+  });
+  /* 點開詳情後將該航班捲到標題欄下面第一行，避免鍵盤擋住詳情板（淨 T1M，跟後備站） */
+  function scrollDetailToTop(){
+    if(!TEAM_ON) return;
+    requestAnimationFrame(function(){
+      var d = document.querySelector("#rows tr.drow");
+      if(!d) return;
+      var row = d.previousElementSibling;
+      if(!row) return;
+      var sb = document.querySelector(".stickybar");
+      var th = document.querySelector("thead");
+      var offset = (sb ? sb.getBoundingClientRect().bottom : 0) + (th ? th.offsetHeight : 0);
+      var top = window.scrollY + row.getBoundingClientRect().top - offset;
+      if(top > window.scrollY + 4) window.scrollTo({top: top, behavior: "smooth"});
+    });
+  }
   /* 詳情檢視收起動畫（2026-12-13 用戶要求統一）：同編輯器 commitNote 收起一樣，
      260ms 收起先 render；期間開新詳情就唔好俾延遲 render 抹走（renderIfIdle 擋）。 */
   function closeDetailAnimated(){
@@ -288,6 +353,11 @@
     var t = e.target;
     if(!t || !t.closest) return;
 
+    /* T1M 編輯中點詳情空白處：一次保存兼收起（跟後備站，唔使點兩次） */
+    if(TEAM_ON && noteEditingKey && t.closest(".drow") && !t.closest("input,button,[data-act],a")){
+      commitNote(t.closest(".drow"), true);
+      return;
+    }
     /* 先處理詳情區按鈕（保存／刪除）：佢哋喺 tr.drow 入面，唔係 tr.rw */
     var actEl = t.closest("[data-act]");
     if(actEl){
@@ -297,7 +367,50 @@
         if(itemKey(lastItems[j]) === detailKey){ it2 = lastItems[j]; break; }
       }
       if(act === "note-save"){ commitNote(actEl); }
-      else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; noteEditingKey = ek; noteFocus = false; render(); }
+      else if(TEAM_ON && act === "team-clear"){
+        var tInp2 = $("teamInput");
+        if(tInp2) tInp2.value = "";
+        commitNote(actEl);
+      }
+      else if(TEAM_ON && act === "team-group"){
+        var gg = actEl.getAttribute("data-g");
+        var grp = document.querySelector(".teamgroup[data-g='"+gg+"']");
+        if(grp) grp.style.display = (grp.style.display === "none") ? "inline" : "none";
+      }
+      else if(TEAM_ON && act === "team-chip"){
+        var tInp = $("teamInput");
+        if(tInp){
+          var cv = actEl.getAttribute("data-v") || "";
+          var cur = tInp.value.split(/[\s,，、·]+/).filter(Boolean);
+          if(cur.indexOf(cv) === -1 && cur.length < 2) cur.push(cv);
+          tInp.value = cur.join(" ") + (cur.length < 2 ? " " : "");
+          tInp.focus();
+          /* 點選後重置篩選，全部膠囊重新顯示，第二組可直接點選 */
+          var tc2 = $("teamChips");
+          if(tc2){
+            tc2.querySelectorAll(".teamchip[data-v]").forEach(function(c){ c.style.display = ""; });
+            tc2.querySelectorAll(".teamgroup").forEach(function(gr){ gr.style.display = "none"; });
+          }
+          tInp.dispatchEvent(new Event("input", {bubbles:true}));
+        }
+      }
+      else if(TEAM_ON && act === "team-edit-list"){
+        var le = $("teamListEdit"); if(le) le.style.display = "block";
+        var li = $("teamListInput"); if(li) li.focus();
+      }
+      else if(TEAM_ON && act === "team-save-list"){
+        var li2 = $("teamListInput");
+        var list = li2 ? li2.value.split(/[\s,，、]+/).map(function(x){ return x.trim().toUpperCase().slice(0,6); }).filter(function(x,i,a){ return x && a.indexOf(x) === i; }) : [];
+        saveTeamPresets(list);
+        if(typeof showToast === "function") showToast("今日組數清單已保存（" + list.length + " 個）");
+        var keepNote = $("noteInput") ? $("noteInput").value : null;
+        var keepTeam = $("teamInput") ? $("teamInput").value : null;
+        render();
+        if(keepNote !== null && $("noteInput")) $("noteInput").value = keepNote;
+        if(keepTeam !== null && $("teamInput")) $("teamInput").value = keepTeam;
+        var tc = $("teamChips"); if(tc) tc.style.display = "block";
+      }
+      else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; noteEditingKey = ek; noteFocus = false; render(); scrollDetailToTop(); }
       else if(act === "note-cancel" && it2){ deleteNote(it2.typ, it2.f); }
       else if(act === "copy-flight" && it2){ copyFlight(it2.typ, it2.f); }
       else if(act === "ack-change" && it2){ if(typeof ackChange === "function") ackChange(it2.typ, it2.f); render(); }
@@ -435,13 +548,13 @@
         if(!kk || noteEditingKey) return;
         if(!WATCH[kk]) WATCH[kk] = {};
         detailKey = kk; noteEditingKey = kk; noteFocus = false;
-        render();
+        render(); scrollDetailToTop();
       }, 300);
       return;
     }
     if(window.__T1M_NO_WATCH && detailKey === k){ closeDetailAnimated(); return; }
     detailKey = (detailKey === k) ? null : k;
-    render();
+    render(); scrollDetailToTop();
   });
 
   /* Web Push 訂閱 */
@@ -499,7 +612,7 @@
   })();
 
   /* 長按：Bay 格=高亮同區泊位；航班編號=高亮相同 Bay（2026-11-29，B 金底）；其他位=加備註／手動泊位 */
-  var pressOnBay = false, pressOnFid = false;
+  var pressOnBay = false, pressOnFid = false, pressOnTeam = false;
   function pressStart(e){
     if(pressTimer) clearTimeout(pressTimer);
     var row = rowFromEvent(e);
@@ -510,6 +623,7 @@
     pressItem = it;
     pressOnBay = !!(e.target.closest && e.target.closest("td.bayc"));
     pressOnFid = !!(e.target.closest && e.target.closest("td.fid"));
+    pressOnTeam = TEAM_ON && !!(e.target.closest && e.target.closest(".teamtxt"));
     /* 記低起始位，輕微郁唔當取消（Android 好易震） */
     var t0 = (e.touches && e.touches[0]) || e;
     pressSX = t0.clientX; pressSY = t0.clientY;
@@ -517,7 +631,16 @@
       pressTimer = null;
       suppressUntil = Date.now() + 800;
       cancelNoteOpen();  /* 長按開編輯器：取消排緊嘅點開 */
-      if(pressOnBay){
+      if(pressOnTeam){
+        /* 長按組數膠囊：原地金底高亮同組航班，再長按切第二組／取消（淨 T1M，跟後備站） */
+        var tlist = teamList(pressItem.typ, pressItem.f);
+        var tv = tlist.filter(function(x){ return x !== hlTeam; })[0] || tlist[0] || "";
+        if(tv){
+          hlTeam = (hlTeam === tv) ? null : tv;
+          render();
+          if(typeof showToast === "function") showToast(hlTeam ? ("已高亮組數 " + tv + " 的航班，再長按取消") : "已取消組數高亮");
+        }
+      }else if(pressOnBay){
         var area = standArea(pressItem.typ, pressItem.f);
         if(area){ hlBay = null; hlArea = (hlArea === area) ? null : area; render(); }
       }else if(pressOnFid){

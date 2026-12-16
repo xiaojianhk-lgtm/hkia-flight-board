@@ -40,6 +40,7 @@ function fetchDataJson(){
      主頁唔設呢兩個 flag，行為完全唔變 */
   var T1M_AIRLINES = window.__T1M_AIRLINES || null;
   var T1M_LOCAL_WATCH = !!(window.__T1M_NO_WATCH && window.__T1M_LOCAL_WATCH);
+  var TEAM_ON = T1M_LOCAL_WATCH; /* 組數功能淨 T1M（2026-12-16 由後備站移植）；主頁 false，組數 code 全部唔行 */
   var WATCH_KEY = window.__T1M_WATCH_KEY || "hkia-watch-v1";
   /* 次次預設客機，唔記住上次 */
   var expanded = false, detailKey = null, lastItems = [];
@@ -74,7 +75,7 @@ function fetchDataJson(){
       Object.keys(w).forEach(function(k){
         if(/^ack\|(arrival|departure)\|(.+)$/.test(k)) delete w[k];
       });
-      Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !w[k].insp && !w[k].ackStand && !w[k].ackEst)) delete w[k]; });
+      Object.keys(w).forEach(function(k){ if(!w[k] || (!w[k].note && !w[k].stand && !(TEAM_ON && w[k].team) && !w[k].insp && !w[k].ackStand && !w[k].ackEst)) delete w[k]; }); /* T1M：淨得組數嘅 entry 開頁唔好刪（跟後備站）；主頁清理行為不變 */
       return w;
     }catch(e){ return {}; }
   })();
@@ -134,6 +135,79 @@ function fetchDataJson(){
     return !!(w && w.note);
   }
   function manualStand(typ, f){ var w = WATCH[watchKey(typ, f)]; return (w && w.stand) || ""; }
+  /* Team 隊號／組數（2026-12-16 由後備站移植，淨 T1M）：TEAM_ON 跟 T1M_LOCAL_WATCH，
+     主頁 TEAM_ON=false，以下函數一律回空／唔做嘢，主頁行為零變動。
+     組數存 WATCH.team（T1M 用 hkia-t1m-watch-v1，天然同主頁隔離）；
+     今日清單／最近用過／日界線 key 用 hkia-t1m-team-*，唔同主頁任何 key 撈亂。
+     顯示喺對面時間欄（到港出 ETD 位、離港出 ETA 位），唔入星標，搜尋隊號搵到。 */
+  function teamOf(typ, f){ if(!TEAM_ON) return ""; var w = WATCH[watchKey(typ, f)]; return (w && w.team) || ""; }
+  /* 一班兩組（跟後備站方案 A）：WATCH.team 存 "A02 B03" 空格分隔，
+     膠囊顯示 "A02·B03"；長按高亮／搜尋任一組都中。每組限 6 字。 */
+  function teamList(typ, f){ var t = teamOf(typ, f); return t ? t.split(/\s+/).filter(Boolean) : []; }
+  function teamDisplay(typ, f){ return teamList(typ, f).join("·"); }
+  var TEAM_PRESET_KEY = "hkia-t1m-team-presets-v1", TEAM_RECENT_KEY = "hkia-t1m-team-recent-v1", TEAM_DAY_KEY = "hkia-t1m-team-day-v1";
+  /* 組數日界線 05:00（跟後備站：每日 05:00 清空組數＋今日清單＋最近用過，備註／關注不受影響） */
+  function teamDayStr(){ var d = new Date(Date.now() - 5*3600*1000); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function clearTeamsIfNewDay(){
+    if(!TEAM_ON) return;
+    try{
+      var day = teamDayStr();
+      var prevDay = localStorage.getItem(TEAM_DAY_KEY);
+      if(prevDay === day) return;
+      if(!prevDay){ localStorage.setItem(TEAM_DAY_KEY, day); return; } /* 首次啟用不清現有組數 */
+      var changed = false;
+      Object.keys(WATCH).forEach(function(k){ if(WATCH[k] && WATCH[k].team){ delete WATCH[k].team; changed = true; } });
+      if(changed) saveWatch();
+      localStorage.removeItem(TEAM_PRESET_KEY);
+      localStorage.removeItem(TEAM_RECENT_KEY);
+      localStorage.setItem(TEAM_DAY_KEY, day);
+    }catch(e){}
+  }
+  function teamPresets(){
+    if(!TEAM_ON) return [];
+    try{
+      var o = JSON.parse(localStorage.getItem(TEAM_PRESET_KEY));
+      if(o && o.date === teamDayStr() && Array.isArray(o.list)) return o.list;
+    }catch(e){}
+    return [];
+  }
+  function saveTeamPresets(list){ if(!TEAM_ON) return; try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify({date: teamDayStr(), list: list})); }catch(e){ saveFailToast(); } }
+  function teamRecent(){
+    if(!TEAM_ON) return [];
+    try{ var a = JSON.parse(localStorage.getItem(TEAM_RECENT_KEY)); if(Array.isArray(a)) return a; }catch(e){}
+    return [];
+  }
+  function pushTeamRecent(v){
+    if(!TEAM_ON || !v) return;
+    var a = teamRecent().filter(function(x){ return x !== v; });
+    a.unshift(v); a = a.slice(0, 8);
+    try{ localStorage.setItem(TEAM_RECENT_KEY, JSON.stringify(a)); }catch(e){}
+  }
+  function teamChipsHtml(){
+    if(!TEAM_ON) return "";
+    var recent = teamRecent(), presets = teamPresets().filter(function(x){ return recent.indexOf(x) === -1; });
+    var h = "<div id='teamChips' style='display:none;margin-top:6px;'>";
+    recent.forEach(function(v){ h += "<span class='teamchip recent' data-act='team-chip' data-v='"+esc(v)+"'>"+esc(v)+"</span>"; });
+    /* 今日清單按首字母分組摺疊（每日 45-50 組），點組名展開，組名顯示數量 */
+    var groups = {}, order = [];
+    presets.forEach(function(v){
+      var g = (v.charAt(0) || "").toUpperCase();
+      if(!groups[g]){ groups[g] = []; order.push(g); }
+      groups[g].push(v);
+    });
+    order.sort();
+    order.forEach(function(g){
+      h += "<div style='margin-top:4px;'><span class='teamchip edit' data-act='team-group' data-g='"+esc(g)+"'>"+esc(g)+" 組（"+groups[g].length+"）›</span>"+
+           "<span class='teamgroup' data-g='"+esc(g)+"' style='display:none;'>";
+      groups[g].forEach(function(v){ h += "<span class='teamchip' data-act='team-chip' data-v='"+esc(v)+"'>"+esc(v)+"</span>"; });
+      h += "</span></div>";
+    });
+    h += "<span class='teamchip edit' data-act='team-edit-list' style='margin-top:4px;'>編輯今日清單</span></div>"+
+         "<div id='teamListEdit' style='display:none;margin-top:6px;'>"+
+         "<div class='notewrap'><input id='teamListInput' class='noteinput' style='flex:1;min-width:0;width:auto;' placeholder='輸入今日組數，以空格分隔' value='"+esc(teamPresets().join(" ")).replace(/"/g,"&quot;")+"'>"+
+         "<button class='nbtn' data-act='team-save-list' style='padding:6px 10px;font-size:13px;white-space:nowrap;'>保存清單</button></div></div>";
+    return h;
+  }
   /* 已讀確認（T1M 專用，2026-12-08，跟後備站；主頁唔用呢幾個函數，主頁紅色邏輯照舊 inline）。
      T1M 冇到港時間紅（主 repo 冇 ARR_TIME_RED_MIN），所以 changeRed.time 淨係離港先計。 */
   function ackKey(typ, f){
@@ -192,7 +266,7 @@ function fetchDataJson(){
   function setInspLevel(typ, f, lvl){
     var k = watchKey(typ, f), w = WATCH[k];
     if(lvl > 0){ if(!w) w = WATCH[k] = {}; w.insp = lvl; }
-    else if(w){ delete w.insp; if(!w.note && !w.stand && !w.ackStand && !w.ackEst) delete WATCH[k]; }
+    else if(w){ delete w.insp; if(!w.note && !w.stand && !(TEAM_ON && w.team) && !w.ackStand && !w.ackEst) delete WATCH[k]; }
     saveWatch();
   }
   /* 泊位區（S/N/W/R/X1-8，數字歸R組；冇泊位返 ""） */
@@ -225,6 +299,7 @@ function fetchDataJson(){
   var hlArea = null;
   /* 精確 Bay 高亮狀態（2026-11-29：長按航班編號，唔 save，純睇嘢用；同 hlArea 互斥） */
   var hlBay = null;
+  var hlTeam = null; /* 長按組數高亮同組（淨 T1M，跟後備站方案二；主頁永遠 null） */
 
   var HAS_PAX_CODES = ["CX","PX","JX","KE","JL","QR","FJ","BI","LH","LX","DL","UO","AK","FD","Z2","QZ","GK","9G","7C"];
   var HAS_CARGO_CODES = ["CX","LD","3V","C6","D4","MS","CK","AK","Z2","GH"];
@@ -512,6 +587,7 @@ function fetchDataJson(){
                  norm(f.via).indexOf(nq) !== -1 ||
                  norm(manualStand(typ, f) || f.stand).indexOf(nq) !== -1 ||
                  norm(w && w.note).indexOf(nq) !== -1 ||
+                 (TEAM_ON && norm(w && w.team).indexOf(nq) !== -1) ||
                  (typeof regSearchMatch === "function" && regSearchMatch(typ, f, nq));
         };
       };
@@ -717,6 +793,13 @@ function fetchDataJson(){
       }else{
         h += "<div class='notewrap'><span>備註：</span><input id='noteInput' class='noteinput' maxlength='140' style='width:35%;' value='"+esc(note).replace(/"/g,"&quot;")+"'>"+
              "<button class='nbtn' data-act='note-save' style='padding:6px 12px;font-size:13px;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' data-act='note-cancel' style='padding:6px 12px;font-size:13px;'>刪除</button>"+followBtn+"</div>";
+        /* 組數行（淨 T1M，跟後備站方案 A：備註、組數兩個輸入框各存各的，
+           撳任何地方／滑動一齊自動保存；有組數先出保存＋刪除掣，冇就出提示） */
+        if(TEAM_ON){
+          h += "<div class='notewrap' style='margin-top:6px;'><span style='white-space:nowrap;flex:0 0 auto;'>組數：</span><input id='teamInput' class='noteinput' maxlength='13' style='flex:0 0 96px;width:96px;text-align:center;' value='"+esc(teamOf(typ,f)).replace(/"/g,"&quot;")+"'>"+(teamOf(typ,f)
+             ? "<button class='nbtn' data-act='note-save' style='padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' id='teamClearBtn' data-act='team-clear' style='padding:6px 10px;font-size:13px;white-space:nowrap;'>刪除</button>"
+             : "<span id='teamHint' style='color:var(--muted);font-size:11.5px;white-space:nowrap;'>點按選擇或手動輸入（任意點擊後保存）</span>")+"</div>"+teamChipsHtml();
+        }
       }
     }else if(note){
       h += "<div><span>備註：</span>"+esc(note)+" <button class='nbtn' data-act='note-edit' style='padding:2px 8px;font-size:12px;'>編輯</button>"+followBtnSmall+"</div>";
