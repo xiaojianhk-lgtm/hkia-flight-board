@@ -144,6 +144,15 @@ function fetchDataJson(){
   /* 一班兩組（跟後備站方案 A）：WATCH.team 存 "A02 B03" 空格分隔，
      膠囊顯示 "A02·B03"；長按高亮／搜尋任一組都中。每組限 6 字。 */
   function teamList(typ, f){ var t = teamOf(typ, f); return t ? t.split(/\s+/).filter(Boolean) : []; }
+  /* 組數 24 色（2026-12-17 由後備站同步）：同組同色，膠囊邊框＋Bay 圈同色追組；
+     按今日清單次序分配，清單外組號用 hash 配色。主頁 TEAM_ON=false 唔會行到。 */
+  var TEAM_COLORS = ["#ff6b6b","#4dabf7","#51cf66","#ffd43b","#b197fc","#ffa94d","#3bc9db","#f783ac","#a9e34b","#748ffc","#e599f7","#63e6be","#ff8787","#74c0fc","#8ce99a","#ffe066","#d0bfff","#ffc078","#66d9e8","#faa2c1","#c0f060","#91a7ff","#f3d9fa","#96f2d7"];
+  function teamColor(t){
+    t = String(t || "").toUpperCase();
+    var i = teamPresets().indexOf(t);
+    if(i < 0){ var h = 0; for(var j = 0; j < t.length; j++) h = (h * 31 + t.charCodeAt(j)) >>> 0; i = h; }
+    return TEAM_COLORS[i % TEAM_COLORS.length];
+  }
   function teamDisplay(typ, f){ return teamList(typ, f).join("·"); }
   var TEAM_PRESET_KEY = "hkia-t1m-team-presets-v1", TEAM_RECENT_KEY = "hkia-t1m-team-recent-v1", TEAM_DAY_KEY = "hkia-t1m-team-day-v1";
   /* 組數日界線 05:00（跟後備站：每日 05:00 清空組數＋今日清單＋最近用過，備註／關注不受影響） */

@@ -1,5 +1,5 @@
 /* HKIA Flight Board PWA service worker */
-var CACHE = "hkia-v330";
+var CACHE = "hkia-v331";
 var ASSETS = [
   "./hkiaflight.html",
   "./t1m.html",

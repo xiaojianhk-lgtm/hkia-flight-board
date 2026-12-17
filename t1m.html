@@ -363,14 +363,14 @@ try{
   td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，✓ 唔夠位可以借用 */
   .tmark.inspk{color:var(--red); opacity:1; font-size:14px;}
   /* 組數（2026-12-16 由後備站移植，淨 T1M）：膠囊低調灰藍、選擇膠囊、同組金底高亮 */
-  .teamtxt{display:inline-block;background:#e8edf1;color:#54626e;font-weight:600;font-size:11px;padding:1px 6px;letter-spacing:-.2px;border-radius:999px;border:1px solid #cfd8df;}
-  [data-theme="dark"] .teamtxt{background:#26313c;color:#a7b6c2;border-color:#3a4753;}
+  .teamtxt{display:inline-block;background:transparent;color:#000;font-weight:600;font-size:11px;padding:1px 6px;letter-spacing:-.2px;border-radius:999px;border:1px solid #cfd8df;}
+  [data-theme="dark"] .teamtxt{background:transparent;color:#fff;}
   .teamchip{display:inline-block;background:var(--input-bg);color:var(--text);border:1px solid var(--line);font-weight:600;font-size:13px;padding:5px 12px;border-radius:999px;margin:0 5px 6px 0;cursor:pointer;}
   .teamchip.recent{border-color:var(--accent2);color:var(--accent2);}
   .teamchip.edit{color:var(--muted);font-weight:400;}
   tbody tr.rw.teamhl td{background:rgba(255,193,7,.30) !important;}
   .insp-ell{position:relative; display:inline-block;}
-  .insp-ell::after{content:""; position:absolute; top:-3px; right:-9px; bottom:-3px; left:-9px; border:2px solid var(--red); border-radius:50%; pointer-events:none;}
+  .insp-ell::after{content:""; position:absolute; top:-3px; right:-9px; bottom:-3px; left:-9px; border:2px solid var(--ell,var(--red)); border-radius:50%; pointer-events:none;}
   .twrap{position:relative; display:inline-block;}
   .twrap .tmark.inspk.ab{position:absolute; left:100%; top:50%; transform:translateY(-50%); margin-left:2px;}
   /* 同區泊位高亮：實色 pill */

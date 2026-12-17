@@ -60,9 +60,9 @@
       /* v225：有本地機尾號先畫兩行細字，冇／出錯一律畫返航點（50-reg.js 載入失敗都唔會死頁） */
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
       try{ if(typeof regApcCell === "function") apcHtml = regApcCell(typ,f); }catch(e){}
-      /* 組數膠囊出對面時間欄、有組數 Bay 紅圈圈住（淨 T1M，跟後備站；主頁 teamOf 回空，輸出同舊版一樣） */
-      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt'"+(teamList(typ,f).length>1?" style='font-size:10px;padding:1px 5px;'":"")+">"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
-      var bayCell = "<td class='bayc'>"+(teamOf(typ,f)?"<span class='insp-ell'>"+standHtml(typ,f)+"</span>":standHtml(typ,f))+"</td>";
+      /* 組數膠囊出對面時間欄、有組數 Bay 圈圈住（淨 T1M，跟後備站 24 色：膠囊邊框＋Bay 圈同色，一班兩組用第一組色；主頁 teamOf 回空，輸出同舊版一樣） */
+      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt' style='border-color:"+teamColor(teamList(typ,f)[0])+(teamList(typ,f).length>1?";font-size:10px;padding:1px 5px":"")+"'>"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
+      var bayCell = "<td class='bayc'>"+(teamOf(typ,f)?"<span class='insp-ell' style='--ell:"+teamColor(teamList(typ,f)[0])+"'>"+standHtml(typ,f)+"</span>":standHtml(typ,f))+"</td>";
       var rowKeyAttr = TEAM_ON ? " data-key='"+esc(key)+"'" : "";
       if(typ === 'arrival'){
         html += "<tr class='"+cls+"' data-k='"+i+"'"+rowKeyAttr+">"+fidCell+"<td></td>"+
