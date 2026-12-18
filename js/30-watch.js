@@ -421,6 +421,44 @@
     }).join("");
     queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html);
   }
+  /* T1M 異動頁內通知（2026-12-19 用戶定：只做頁內、唔做推送）：跟後備站同一邏輯，
+     範圍淨 T1M 五間客機；開關喺「關於」頁，狀態存本機。主頁 T1M_LOCAL_WATCH 未定義，永遠唔行。 */
+  var _t1mSeen = {};
+  try{ _t1mSeen = JSON.parse(localStorage.getItem("hkia-t1m-hasseen-v1") || "{}"); }catch(e){}
+  function checkT1MChangeAlerts(){
+    if(typeof T1M_LOCAL_WATCH === "undefined" || !T1M_LOCAL_WATCH) return;
+    var cfg = null;
+    try{ cfg = JSON.parse(localStorage.getItem("hkia-t1m-chgalert-v1")); }catch(e){}
+    if(!cfg || !cfg.on || !DB || !DB.days) return;
+    var now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
+    function recent(hm){ var m=/^(\d{2}):(\d{2})$/.exec(hm||""); if(!m) return false; var d=nowMin-(+m[1]*60+ +m[2]); if(d<-720)d+=1440; return d>=0&&d<=7; }
+    function mins(hm){ var m=/^(\d{1,2}):(\d{2})$/.exec(hm||""); return m?+m[1]*60+ +m[2]:null; }
+    var today = DB.dates && DB.dates[1];
+    Object.keys(DB.days).filter(function(dk){ return dk>=today; }).forEach(function(dk){
+      ["arrival","departure"].forEach(function(typ){
+        ((DB.days[dk] && DB.days[dk][typ]) || []).forEach(function(f){
+          var fid = String(f.flight_id||"").replace(/\s/g,"").split("/")[0];
+          if(f.cargo) return;
+          if(T1M_AIRLINES.indexOf(fid.slice(0,2))===-1) return;
+          var pre = dk!==today ? "明日 " : "";
+          if(cfg.bay!==false && f.stand_old && f.stand && f.stand!=="—" && recent(f.stand_changed_at)){
+            var k1 = dk+fid+typ+"bay"+f.stand_changed_at;
+            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班異動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>"); }
+          }
+          var eta=mins(f.eta), est=mins(f.est);
+          if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
+            var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
+            if(delay>=(typ==="arrival"?120:15)){
+              var k2 = dk+fid+typ+"delay";
+              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班異動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>"); }
+            }
+          }
+        });
+      });
+    });
+    Object.keys(_t1mSeen).forEach(function(k){ if(k.slice(0,10) < today) delete _t1mSeen[k]; });
+    try{ localStorage.setItem("hkia-t1m-hasseen-v1", JSON.stringify(_t1mSeen)); }catch(e){}
+  }
   var waOk = $("waOk");
   if(waOk) waOk.addEventListener("click", function(){
     $("watchalert").hidden = true;

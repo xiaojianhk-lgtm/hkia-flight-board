@@ -80,7 +80,7 @@ try{
     --text:#e8f1f8; --muted:#8fa8bd; --dim:#8fa8bd; --strong:#ffffff;
     --accent:#ffb300; --accent2:#54c1b3;
     --input-bg:#0a1928; --placeholder:#5b748c;
-    --row-line:rgba(31,58,85,.55);
+    --row-line:rgba(255,255,255,.09);
     --badge-bg:#5d4300; --badge-fg:#ffd54f; --badge-bd:#8d6a00;
     --red:#ef5350; --blue:#4fc3f7;
     --cxgreen:#54c1b3;
@@ -341,22 +341,22 @@ try{
   thead th{
     position:sticky; top:var(--barH,0px); background:var(--card); z-index:5;
     height:34px; box-sizing:border-box;
-    font-size:.846em; padding:0 4px; border-bottom:2px solid var(--line);
-    text-align:left; white-space:nowrap; color:var(--text); letter-spacing:1px;
+    font-size:.77em; padding:0 4px; border-bottom:1px solid var(--line);
+    text-align:left; white-space:nowrap; color:var(--muted); letter-spacing:1px;
     vertical-align:middle;
     -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   }
   thead th.on{border-bottom:2px solid var(--cxgreen);}
   thead th.on .hzh{color:var(--cxgreen);}
-  thead th .hzh{font-size:1.091em; font-weight:700; color:var(--text); letter-spacing:2px;}
-  thead th .hen{font-size:.909em; font-weight:400; opacity:.7; margin-left:4px; letter-spacing:1px;}
+  thead th .hzh{font-size:1em; font-weight:600; color:var(--muted); letter-spacing:2px;}
+  thead th .hen{font-size:1em; font-weight:400; color:var(--muted); margin-left:4px; letter-spacing:1px;}
   thead th.tcol, tbody td.tcol{text-align:center;}
   thead th.bayh, tbody td.bayc{text-align:right; padding-right:8px; border-right:1px solid var(--row-line);}
   thead th.apth{text-align:center; letter-spacing:1px;}
   tbody td.apc{text-align:center; font-size:.923em; letter-spacing:1px;}
   thead th:first-child, tbody td:first-child{border-left:1px solid var(--row-line);}
   thead th:first-child{padding-left:10px;}
-  tbody td{padding:7px 4px; white-space:nowrap; border-bottom:1px solid var(--row-line); overflow:hidden; text-overflow:ellipsis;}
+  tbody td{padding:8px 4px; white-space:nowrap; border-bottom:1px solid var(--row-line); overflow:hidden; text-overflow:ellipsis;}
   tbody tr.rw:nth-child(even) td{background:rgba(128,128,128,.07);}
   tbody tr.rw:active td{background:rgba(128,128,128,.14);}
   @media (hover:hover){ tbody tr.rw:hover td{background:rgba(128,128,128,.12);} }
@@ -491,6 +491,10 @@ try{
   .about-card h4:first-of-type{margin-top:2px;}
   .about-card ul{margin:0 0 10px; padding-left:20px; font-size:13px;}
   .about-card li{margin-bottom:7px;}
+  .about-sw{appearance:none;-webkit-appearance:none;width:46px;height:27px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:0 0 auto;transition:background .2s;margin:0;}
+  .about-sw::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s;}
+  .about-sw:checked{background:var(--accent2);}
+  .about-sw:checked::after{left:22px;}
   .about-card button{
     width:100%; background:var(--accent2); border:0; border-radius:8px;
     color:var(--tab-on-fg); font-size:14px; font-weight:700; padding:10px; cursor:pointer;
@@ -697,34 +701,47 @@ try{(function(){
 
 <div id="aboutOverlay" role="dialog" aria-modal="true" aria-label="關於">
   <div class="about-card">
-    <h3>關於航班資訊</h3>
+    <h3>航班資訊</h3>
+    <div style="color:var(--muted);font-size:11px;letter-spacing:2px;margin:2px 0 6px;">FLIGHT INFORMATION · HKG · T1M</div>
+    <h4>異動通知</h4>
+    <div style="font-size:13.5px;">
+      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);"><span style="flex:1;">異動通知<span style="display:block;font-size:11.5px;color:var(--muted);">上班打開，下班關閉（開住頁面彈通知）</span></span><input type="checkbox" id="chgAlertOn" class="about-sw"></label>
+      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);"><span style="flex:1;">泊位更改<span style="display:block;font-size:11.5px;color:var(--muted);">航班轉 Bay 即通知</span></span><input type="checkbox" id="chgAlertBay" class="about-sw"></label>
+      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;"><span style="flex:1;">大延誤<span style="display:block;font-size:11.5px;color:var(--muted);">到港延誤 120 分鐘／離港延誤 15 分鐘</span></span><input type="checkbox" id="chgAlertDelay" class="about-sw"></label>
+    </div>
     <h4>操作</h4>
     <ul>
-      <li>點擊航班：可添加備註及組數，僅儲存於本機；添加備註會自動關注。組數每日 05:00 清空，長按組數可高亮同組航班。</li>
+      <li>點擊航班：添加備註及組數，僅儲存於本機；添加備註會自動關注。組數每日 05:00 清空。</li>
       <li>航班詳情撳「關注」：泊位出現／更改、到港前 10 分鐘或離港前 60 分鐘，開住頁面會彈提醒。關注僅儲存於本機，不設推送。</li>
-      <li>雙擊：返回時間線。</li>
+      <li>長按泊位：高亮同區泊位（再次長按取消）</li>
+      <li>長按組數：高亮同組航班</li>
+      <li>長按「！」／星掣（該模式開啟時）：批量清除</li>
+      <li>雙擊：返回時間線</li>
     </ul>
     <h4>時間標記</h4>
     <ul>
-      <li>到港：<b>A</b> 到閘口 · <b>L</b> 已降落 · <b>E</b> 預計 · <b>S</b> 原定</li>
-      <li>離港：<b>A</b> 已起飛 · <b>E</b> 預計</li>
+      <li>到港 <b>A</b> 到閘 · <b>L</b> 已降落 · <b>E</b> 預計 · <b>S</b> 原定</li>
+      <li>離港 <b>A</b> 已起飛 · <b>E</b> 預計</li>
     </ul>
     <h4>數據</h4>
     <ul>
-      <li>每 3 分鐘自動更新一次（若您剛操作過，將等候下次更新，以免打斷操作）。</li>
-      <li>如需即時獲取最新資料：向下拉，或點擊右上角 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:1em;height:1em;vertical-align:-0.15em;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 圖標，將即場獲取最新數據（顯示「已更新 ✓」／「已是最新」）。</li>
-      <li>航班資料即場向機管局獲取；天氣資料來自香港天文台。</li>
+      <li>每 3 分鐘自動更新；下拉或點右上角刷新圖標可手動更新</li>
+      <li>數據更新時間超過 12 分鐘未更新，會紅色閃爍提示</li>
+      <li>航班資料來自公開渠道；天氣警告來自香港天文台</li>
     </ul>
-    <div style="color:var(--muted);font-size:11px;text-align:center;margin:8px 0 4px;">穩定版 v5</div>
-    <details style="margin:8px 0; font-size:12px; color:var(--muted);">
-      <summary style="cursor:pointer; text-align:center; color:var(--text);">免責聲明</summary>
-      <div style="margin-top:8px; line-height:1.6; text-align:left; padding:0 4px;">
-        本站航班資訊整理自公開渠道，係為咗方便同事查閱而整嘅小工具，冇商業用途。<br><br>
-        數據僅供參考，可能有延誤或唔準，唔好作實。<br><br>
-        如果對內容有疑問，或者想本站移除相關資料，歡迎聯繫 xiao.jian@me.com，我會儘快處理。
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button id="restoreHiddenBtn" style="flex:1;font-size:12.5px;padding:9px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);font-weight:400;">還原隱藏航班</button>
+    </div>
+    <details style="margin:10px 0 0;font-size:12px;color:var(--muted);">
+      <summary style="cursor:pointer;text-align:center;color:var(--text);">免責聲明</summary>
+      <div style="margin-top:8px;line-height:1.6;text-align:left;padding:0 4px;">
+        本站航班資訊整理自公開渠道，僅為方便同事查閱而設的小工具，不作商業用途。<br><br>
+        數據僅供參考，可能存在延誤或不準確之處，請勿以此為準。<br><br>
+        如對內容有任何疑問，或希望本站移除相關資料，歡迎聯繫 xiao.jian@me.com，我將盡快處理。
       </div>
     </details>
-    <button id="aboutClose">關閉</button>
+    <button id="aboutClose" style="margin-top:12px;">關閉</button>
+    <div style="margin-top:12px;text-align:center;color:var(--muted);font-size:11px;">數據每 3 分鐘更新 · 僅供參考</div>
   </div>
 </div>
 

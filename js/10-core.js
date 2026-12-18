@@ -88,7 +88,19 @@ function fetchDataJson(){
     _saveFailToastAt = now;
     try{ if(typeof showToast === "function") showToast("儲存失敗，資料可能未保存", true); }catch(e){}
   }
-  function saveWatch(){ try{ localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); }catch(e){ saveFailToast(); } }
+  function saveWatch(){
+    /* T1M 跟後備站（2026-12-19）：用量超 80%（約 4MB）自動整理舊通知記錄，備註組數不動；主頁不變 */
+    if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH){
+      try{
+        var total = 0;
+        for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); total += (k||"").length + (localStorage.getItem(k)||"").length; }
+        if(total > 2000000) localStorage.removeItem("hkia-t1m-hasseen-v1");
+      }catch(e){}
+      try{ localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); return; }
+      catch(e){ try{ localStorage.removeItem("hkia-t1m-hasseen-v1"); localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); return; }catch(e2){} saveFailToast(); return; }
+    }
+    try{ localStorage.setItem(WATCH_KEY, JSON.stringify(WATCH)); }catch(e){ saveFailToast(); }
+  }
   /* ---------- 隱藏已取消航班（localStorage，淨係呢部機；撳詳情「已取消」即隱藏） ---------- */
   var HIDDEN_KEY = WATCH_KEY + "-hidden";
   var HIDDEN = (function(){
@@ -246,7 +258,14 @@ function fetchDataJson(){
       && !(typ === "arrival" && isAtGateArr(f));
     var time = false;
     if(typ === "departure" && !(f.ata && f.ata !== "—")){
-      time = !!(f.est && f.est !== "—" && f.est !== f.eta && f.est !== (w && w.ackEst));
+      if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH){
+        /* T1M 跟後備站（2026-12-19）：已讀後時間再變少於 15 分鐘不重新紅 */
+        var ackDiff = (w && w.ackEst && f.est) ? Math.abs(toMin(f.est) - toMin(w.ackEst)) : 999;
+        if(ackDiff > 720) ackDiff = 1440 - ackDiff;
+        time = !!(f.est && f.est !== "—" && f.est !== f.eta && ackDiff >= 15);
+      }else{
+        time = !!(f.est && f.est !== "—" && f.est !== f.eta && f.est !== (w && w.ackEst));
+      }
     }
     return { time: time, bay: bay };
   }

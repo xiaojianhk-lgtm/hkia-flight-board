@@ -167,6 +167,85 @@
       }
     }
   });
+  /* T1M 批量清除（2026-12-19 跟後備站）：長按異動／星掣（只喺該模式開啟時）彈選項。
+     主頁 T1M_LOCAL_WATCH 未定義，成段唔行，主頁長按行為不變。 */
+  if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH){
+    var _lpReset = function(){
+      try{ if(typeof q!=="undefined"&&q){q.value="";q.parentElement.classList.remove("hasq");} query=""; dirMode="both"; document.querySelectorAll(".dirh").forEach(function(el){el.classList.remove("on");}); }catch(e){}
+      var m=document.querySelector("main"); if(m) m.style.minHeight="";
+    };
+    var _longPress = function(btn, isOn, fn){
+      if(!btn) return;
+      var timer = null, fired = false;
+      btn.style.webkitUserSelect="none"; btn.style.userSelect="none"; btn.style.webkitTouchCallout="none";
+      btn.addEventListener("touchstart", function(){
+        fired = false;
+        if(!isOn()) return;
+        timer = setTimeout(function(){ fired = true; fn(); }, 600);
+      }, {passive:false});
+      ["touchend","touchmove","touchcancel"].forEach(function(ev){
+        btn.addEventListener(ev, function(){ if(timer){ clearTimeout(timer); timer = null; } }, {passive:true});
+      });
+      btn.addEventListener("click", function(e){
+        if(fired){ e.preventDefault(); e.stopImmediatePropagation(); fired = false; }
+      }, true);
+    };
+    var _choiceOverlay = function(title, options){
+      var ov = document.createElement("div");
+      ov.style.cssText = "-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;display:flex;align-items:flex-end;justify-content:center;";
+      var box = document.createElement("div");
+      box.style.cssText = "background:var(--card);border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:480px;box-sizing:border-box;";
+      var h = document.createElement("div");
+      h.textContent = title;
+      h.style.cssText = "font-size:16px;font-weight:700;text-align:center;margin-bottom:12px;color:var(--text);";
+      box.appendChild(h);
+      options.forEach(function(o){
+        var b = document.createElement("button");
+        b.textContent = o.label;
+        b.style.cssText = "display:block;width:100%;padding:14px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:"+(o.danger?"var(--red)":"var(--text)")+";font-size:16px;cursor:pointer;";
+        b.onclick = function(){ ov.remove(); o.fn(); };
+        box.appendChild(b);
+      });
+      var c = document.createElement("button");
+      c.textContent = "取消";
+      c.style.cssText = "display:block;width:100%;padding:14px;border-radius:12px;border:0;background:transparent;color:var(--accent2);font-size:16px;font-weight:700;cursor:pointer;";
+      c.onclick = function(){ ov.remove(); };
+      box.appendChild(c);
+      ov.appendChild(box);
+      ov.onclick = function(e){ if(e.target === ov) ov.remove(); };
+      document.body.appendChild(ov);
+    };
+    _longPress(_chgBtn, function(){ return !!chgOnly; }, function(){
+      _choiceOverlay("批量清除", [
+        {label:"清除變動標記", danger:true, fn:function(){
+          var n = 0;
+          if(DB && DB.days) Object.keys(DB.days).forEach(function(d){
+            ["arrival","departure"].forEach(function(tk){
+              ((DB.days[d] && DB.days[d][tk]) || []).forEach(function(f){
+                f._sdate = d;
+                if(isChangedFlight(tk, f)){ ackChange(tk, f); n++; }
+              });
+            });
+          });
+          _lpReset(); chgOnly = false; updateChgBtn(); render();
+          if(typeof showToast === "function") showToast("已清除 " + n + " 班變動標記");
+        }}
+      ]);
+    });
+    _longPress(_starBtn, function(){ return !!starOnly; }, function(){
+      var clearWatches = function(){ flightWatches = {}; saveFlightWatch(); };
+      var clearNotesTeams = function(){
+        Object.keys(WATCH).forEach(function(k){ if(WATCH[k]){ delete WATCH[k].note; delete WATCH[k].team; delete WATCH[k].insp; if(!WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; } });
+        saveWatch();
+      };
+      var done = function(msg){ _lpReset(); starOnly = false; updateStarBtn(); render(); if(typeof showToast === "function") showToast(msg); };
+      _choiceOverlay("批量清除", [
+        {label:"取消全部關注", danger:true, fn:function(){ clearWatches(); done("已取消全部關注"); }},
+        {label:"清除備註和組數", danger:true, fn:function(){ clearNotesTeams(); done("已清除備註和組數"); }},
+        {label:"兩者一起清除", danger:true, fn:function(){ clearWatches(); clearNotesTeams(); done("已清除關注、備註和組數"); }}
+      ]);
+    });
+  }
   /* 關注中卡片：撳 chip 入面嘅 ✕ 即取消關注（主頁＋T1M 都有 #watchCard） */
   var _watchCard = $("watchCard");
   if(_watchCard) _watchCard.addEventListener("click", function(e){
@@ -887,11 +966,11 @@
             render();
             if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             if(watchCount() || flightWatchCount()){
-              checkBayWatch(); checkFlightWatch();
+              checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
             }
             flushAlerts();
           }else{
-            checkBayWatch(); checkFlightWatch(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
             /* 2026-12-07：手動更新後重畫個表——之前淨換 DB 唔畫，個表仲係舊數據（CX654／CX589 E 變唔到 L，撳第二下先變）；
                跟返 checkFlightUpdate 嗰套 guard：開緊詳情／打緊備註／搜尋緊／overlay 開緊嗰陣唔畫，唔打斷用戶；
                畫完留返原位，唔跳返時間線 */
@@ -1031,6 +1110,32 @@
   });
 
   /* 關於 */
+  /* T1M 異動通知開關（2026-12-19）：淨本機，唔同步伺服器、唔推送 */
+  (function(){
+    if(typeof T1M_LOCAL_WATCH === "undefined" || !T1M_LOCAL_WATCH) return;
+    var KEY = "hkia-t1m-chgalert-v1";
+    var cfg = { on:false, bay:true, delay:true };
+    try{ var o = JSON.parse(localStorage.getItem(KEY)); if(o) cfg = o; }catch(e){}
+    var els = { on: $("chgAlertOn"), bay: $("chgAlertBay"), delay: $("chgAlertDelay") };
+    if(!els.on) return;
+    els.on.checked = !!cfg.on; els.bay.checked = cfg.bay !== false; els.delay.checked = cfg.delay !== false;
+    function sync(){
+      cfg = { on: els.on.checked, bay: els.bay.checked, delay: els.delay.checked };
+      try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
+      if(typeof showToast === "function") showToast(cfg.on ? "異動通知已開啟" : "異動通知已關閉");
+    }
+    els.on.addEventListener("change", sync);
+    els.bay.addEventListener("change", sync);
+    els.delay.addEventListener("change", sync);
+  })();
+  var _rhBtn = $("restoreHiddenBtn");
+  if(_rhBtn) _rhBtn.addEventListener("click", function(){
+    var n = 0;
+    try{ if(typeof unhideAllFlights === "function") n = unhideAllFlights(); }catch(e){}
+    _rhBtn.textContent = "還原隱藏航班";
+    try{ showToast(n > 0 ? "已還原 " + n + " 班已隱藏航班" : "沒有已隱藏的航班"); }catch(e){}
+    try{ render(); }catch(e){}
+  });
   var overlay = $("aboutOverlay");
   var abBtn = $("aboutBtn");
   if(abBtn && overlay) abBtn.addEventListener("click", function(){ overlay.classList.add("open"); });
@@ -1074,7 +1179,7 @@
       scrollToEightAbove();
       /* 還原提醒：同上次見過嘅比較，有新航班入 bay 就彈 banner */
       if(watchCount() || flightWatchCount()){
-        checkBayWatch(); checkFlightWatch();
+        checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
       }
       flushAlerts();
     })
@@ -1180,7 +1285,7 @@
               render();
               if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             }
-            checkBayWatch(); checkFlightWatch(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
           }
         })
         .catch(function(){});
@@ -1207,7 +1312,7 @@
             render();
             if(keepEx){ expanded = true; render(); }
           }
-          checkBayWatch(); checkFlightWatch(); flushAlerts();
+          checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
           /* 2026-12-05：T1M 更新嗰陣留喺原位，唔拉返時間線（後備站同步）；主頁維持原樣 */
           if(!_busy){
             if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }
