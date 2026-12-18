@@ -60,7 +60,7 @@ try{
   }
   document.documentElement.setAttribute("data-theme", _t);
   var _mc = document.querySelector('meta[name="theme-color"]');
-  if(_mc) _mc.setAttribute("content", _t === "light" ? "#ffffff" : "#0b1c2c");
+  if(_mc) _mc.setAttribute("content", _t === "light" ? "#ffffff" : "#1f1f1f");
 }catch(e){ document.documentElement.setAttribute("data-theme", "dark"); }
 </script>
 <style>
@@ -130,9 +130,9 @@ try{
   #aboutBtn{color:var(--accent2);}
   .titleblock{display:flex; flex-direction:column; gap:4px;}
   header h2{font-size:19px; margin:0; letter-spacing:4px; line-height:1.1;}
-  header .caps{font-size:10px; letter-spacing:3px; color:var(--muted);}
+  header .caps{font-size:10px; letter-spacing:2px; color:var(--muted); white-space:nowrap;}
   header .caps .hkg{color:var(--accent2); font-weight:800;}
-  #aboutBtn{margin-left:auto; align-self:flex-start; margin-top:2px;}
+  #aboutBtn{margin-left:auto; align-self:flex-start; margin-top:2px; white-space:nowrap; flex:none;}
   
   .linkbtn:active{opacity:.55;}
   /* ---------- sticky 頂部 ---------- */
@@ -142,7 +142,7 @@ try{
        backdrop-filter + sticky 會甩咗，成條欄跟住內容碌走；呢行零視覺改變。
        同後備站 build 20261204-1921 同一個修法。 */
     transform:translateZ(0);
-    background:rgba(11,28,44,.85);
+    background:rgba(31,31,31,.85);
     -webkit-backdrop-filter:blur(14px) saturate(1.3);
     backdrop-filter:blur(14px) saturate(1.3);
     border-bottom:1px solid var(--line);
@@ -150,7 +150,6 @@ try{
     padding-top:env(safe-area-inset-top);
   }
   [data-theme="light"] .stickybar{ background:rgba(255,255,255,.85); box-shadow:0 6px 16px rgba(0,0,0,.10); }
-  [data-theme="light"] .dates button.on{ background:rgba(0,107,110,.10); }
   .stickyinner{max-width:1100px; margin:0 auto; padding:0 8px;}
   /* 右下角浮動搜尋掣（單手用） */
   #fabSearch{
@@ -212,17 +211,17 @@ try{
   @keyframes headTsBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
   #headTs.stale { color: var(--red); animation: headTsBlink 1s ease-in-out infinite; }
   /* 2026-12-07：固定欄左右各 8px（同表格邊線齊頭） */
-  .dates{display:flex; gap:8px; padding:0; margin-bottom:0;}
+  .dates{display:flex; gap:3px; padding:3px; margin-bottom:0; background:var(--bg2); border:1px solid var(--line); border-radius:12px; box-sizing:border-box;}
   /* 日期／搜尋兩行高度統一 40px（2026-12-14 用戶要求，跟搜尋欄高度）；
      標題欄 34px，跟航班行高（13px 字×1.45＋上下 padding 7×2≈34）一樣，
      用戶同日指 40px 太高。 */
   .dates button{
-    flex:1; background:transparent; border:1.5px solid var(--line); color:var(--muted); height:40px; box-sizing:border-box;
-    border-radius:10px; padding:0 4px; font-size:11px; cursor:pointer; line-height:1.3; letter-spacing:1px;
+    flex:1; background:transparent; border:0; color:var(--muted); height:32px; box-sizing:border-box;
+    border-radius:9px; padding:0 4px; font-size:11px; cursor:pointer; line-height:1.3; letter-spacing:1px;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
   }
   .dates button small{font-size:10px; opacity:.8;}
-  .dates button.on{border-color:var(--accent2); color:var(--accent2); font-weight:600; background:rgba(84,193,179,.16);}
+  .dates button.on{color:var(--accent2); font-weight:700; background:var(--card); box-shadow:0 1px 4px rgba(0,0,0,.35);}
   .countrow{display:flex; align-items:stretch; gap:8px; padding:0; margin:8px 0 0; box-sizing:border-box; height:36px;}
   .tglgroup{display:flex; gap:8px; flex:2.35;}
   .tglchip{flex:1; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); border:1.5px solid var(--line); border-radius:10px; background:transparent; cursor:pointer; white-space:nowrap; padding:9px 2px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;}

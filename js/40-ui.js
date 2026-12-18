@@ -1096,7 +1096,7 @@
     if(old) old.parentNode.removeChild(old);
     var mc = document.createElement("meta");
     mc.setAttribute("name", "theme-color");
-    mc.setAttribute("content", isLight ? "#ffffff" : "#0b1c2c");
+    mc.setAttribute("content", isLight ? "#ffffff" : ((typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH) ? "#1f1f1f" : "#0b1c2c"));
     document.head.appendChild(mc);
   }
   syncThemeUI();
