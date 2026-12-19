@@ -446,7 +446,8 @@ function fetchDataJson(){
         num("remindArrMin", 1, 180); num("remindDepMin", 1, 360);
         num("anomalyArrMin", 5, 720); num("anomalyDepMin", 5, 720); num("ackReredMin", 1, 180);
         
-        /* 公告橫額 */
+        /* 公告橫額（2026-12-20 用戶要求跟雷暴警告 banner 顯示）：同警告一樣紅底、✕ 收起；
+           收起記低公告內容，公告改字先再出（跟警告 sig 邏輯）。 */
         try{
           var ann = document.getElementById("announceBar");
           if(ann){
@@ -454,7 +455,26 @@ function fetchDataJson(){
             var scope = (typeof st.announcementScope === "string") ? st.announcementScope : "all";
             var isT1M = (typeof T1M_AIRLINES !== "undefined" && !!T1M_AIRLINES);
             if(scope !== "all" && scope !== (isT1M ? "t1m" : "main")) txt = "";
-            ann.textContent = txt; ann.hidden = !txt;
+            var dismissed = "";
+            try{ dismissed = localStorage.getItem("hkia-announce-dismissed") || ""; }catch(e){}
+            if(txt && dismissed !== txt){
+              var atx = document.getElementById("announceText");
+              if(atx) atx.textContent = "📢 " + txt; else ann.textContent = "📢 " + txt;
+              ann._annSig = txt;
+              ann.style.display = "flex";
+            }else{
+              ann.style.display = "none";
+            }
+            var ax = document.getElementById("announceX");
+            if(ax && !ax._bound){
+              ax._bound = true;
+              ax.addEventListener("click", function(){
+                ann.style.display = "none";
+                if(typeof setBarH === "function") setBarH();
+                if(ann._annSig){ try{ localStorage.setItem("hkia-announce-dismissed", ann._annSig); }catch(e){} }
+              });
+            }
+            if(typeof setBarH === "function") setBarH();
           }
         }catch(e){}
         /* 預設顯示：淨係用戶未撳過篩選、且唔係 T1M 先套用 */
