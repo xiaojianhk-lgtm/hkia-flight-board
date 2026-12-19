@@ -451,6 +451,9 @@ function fetchDataJson(){
           var ann = document.getElementById("announceBar");
           if(ann){
             var txt = (typeof st.announcement === "string") ? st.announcement.trim() : "";
+            var scope = (typeof st.announcementScope === "string") ? st.announcementScope : "all";
+            var isT1M = (typeof T1M_AIRLINES !== "undefined" && !!T1M_AIRLINES);
+            if(scope !== "all" && scope !== (isT1M ? "t1m" : "main")) txt = "";
             ann.textContent = txt; ann.hidden = !txt;
           }
         }catch(e){}
