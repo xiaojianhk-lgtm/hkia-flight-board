@@ -966,8 +966,9 @@
             render();
             if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             if(watchCount() || flightWatchCount()){
-              checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
+              checkBayWatch(); checkFlightWatch();
             }
+            if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
             flushAlerts();
           }else{
             checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
@@ -1123,6 +1124,7 @@
       cfg = { on: els.on.checked, bay: els.bay.checked, delay: els.delay.checked };
       try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
       if(typeof showToast === "function") showToast(cfg.on ? "異動通知已開啟" : "異動通知已關閉");
+      if(cfg.on && typeof checkT1MChangeAlerts === "function"){ checkT1MChangeAlerts(); if(typeof flushAlerts === "function") flushAlerts(); }
     }
     els.on.addEventListener("change", sync);
     els.bay.addEventListener("change", sync);
