@@ -270,6 +270,8 @@
       b.innerHTML = esc(DATE_NAMES[i]||d) + "<br><small>" + esc(md(d)) + "</small>";
       if(i===dateIdx) b.classList.add("on");
       b.addEventListener("click", function(){
+        var _hdr = document.querySelector("header");
+        var _hdrVisible = window.scrollY < (_hdr ? _hdr.offsetHeight : 60);
         dateIdx = i;
         var btns = wrap.querySelectorAll("button");
         for(var k=0;k<btns.length;k++) btns[k].classList.toggle("on", k===i);
@@ -277,8 +279,11 @@
         render();
         /* 2026-12-19 日期顯示規則（主頁＋T1M 用戶分別下令）：今天停喺時間線上 8 班，
            昨天／明天由第一班開始，唔停喺之前嘅捲動位置；客機貨機同一規則 */
-        if(i === 1){ if(typeof scrollToEightAbove === "function") scrollToEightAbove(); }
-        else window.scrollTo(0, 0);
+        /* 2026-12-20 切換日期保留標題行顯示狀態（主頁＋T1M 用戶分別下令，跟後備站）：
+           標題隱藏時切昨天／明天由第一班開始但標題不彈出，切回今天不突然隱藏；
+           標題顯示時維持顯示（今天停頂部，唔跳時間線）。 */
+        if(i === 1){ if(_hdrVisible) window.scrollTo(0, 0); else if(typeof scrollToEightAbove === "function") scrollToEightAbove(); }
+        else window.scrollTo(0, _hdrVisible ? 0 : (_hdr ? _hdr.offsetHeight : 60));
       });
       wrap.appendChild(b);
     });
