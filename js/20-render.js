@@ -275,12 +275,10 @@
         for(var k=0;k<btns.length;k++) btns[k].classList.toggle("on", k===i);
         expanded = false; detailKey = null;
         render();
-        /* 2026-12-19 日期顯示規則（淨主頁，T1M 不動）：今天停喺時間線上 8 班，
+        /* 2026-12-19 日期顯示規則（主頁＋T1M 用戶分別下令）：今天停喺時間線上 8 班，
            昨天／明天由第一班開始，唔停喺之前嘅捲動位置；客機貨機同一規則 */
-        if(!(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH)){
-          if(i === 1){ if(typeof scrollToEightAbove === "function") scrollToEightAbove(); }
-          else window.scrollTo(0, 0);
-        }
+        if(i === 1){ if(typeof scrollToEightAbove === "function") scrollToEightAbove(); }
+        else window.scrollTo(0, 0);
       });
       wrap.appendChild(b);
     });
