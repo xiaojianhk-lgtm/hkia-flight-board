@@ -104,6 +104,8 @@
   }
   var _starBtn = $("starBtn");
   if(_starBtn) _starBtn.addEventListener("click", function(){
+    var _hdrEl = document.querySelector("header");
+    var _hdrVisible = window.scrollY < (_hdrEl ? _hdrEl.offsetHeight : 60);
     starOnly = !starOnly;
     if(starOnly){ chgOnly = false; try{ if(typeof updateChgBtn === "function") updateChgBtn(); }catch(e){} }
     updateStarBtn();
@@ -115,12 +117,12 @@
          之後自己拉返去頂部嗰陣，header 照樣會出現。 */
       if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
       render();
-      window.scrollTo(0, hdr ? hdr.offsetHeight : 0);
+      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
     }else{
-      /* 閂星掣：放返高度，捲返時間線附近 */
+      /* 閂星掣：放返高度，保留標題行顯示狀態（2026-12-20 跟後備站） */
       if(mainEl) mainEl.style.minHeight = "";
       render();
-      if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+      scrollPreserveHdr({vis:_hdrVisible, h:(hdr?hdr.offsetHeight:60)});
     }
     if(typeof showToast === "function"){
       /* T1M 已開本地航班關注：星掣 toast 同主頁一樣講關注＋備註 */
@@ -137,6 +139,8 @@
   /* 變動掣（T1M，2026-12-08，跟後備站）：主頁冇 chgBtn，呢段唔會觸發 */
   var _chgBtn = $("chgBtn");
   if(_chgBtn) _chgBtn.addEventListener("click", function(){
+    var _hdrEl = document.querySelector("header");
+    var _hdrVisible = window.scrollY < (_hdrEl ? _hdrEl.offsetHeight : 60);
     chgOnly = !chgOnly;
     if(chgOnly){
       starOnly = false;
@@ -151,11 +155,11 @@
     if(chgOnly){
       if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
       render();
-      window.scrollTo(0, hdr ? hdr.offsetHeight : 0);
+      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
     }else{
       if(mainEl) mainEl.style.minHeight = "";
       render();
-      if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+      scrollPreserveHdr({vis:_hdrVisible, h:(hdr?hdr.offsetHeight:60)});
     }
     if(typeof showToast === "function"){
       if(chgOnly){
@@ -280,18 +284,18 @@
       for(var i=0;i<btns.length;i++){
         btns[i].classList.toggle("on", btns[i].getAttribute("data-mode") === m);
       }
-      /* 轉完模式去返標準時間線位置（同開頁一致：時間線上 8 班），
-         唔用錨定——貨機清單短嗰陣錨定會計到捲去版頂 */
+      /* 轉完模式保留標題行顯示狀態（2026-12-20 跟後備站；規則同日期切換） */
+      var _st = hdrState();
       expanded = false; render();
-      if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+      scrollPreserveHdr(_st);
     }
     seg.addEventListener("click", function(e){
       var b = e.target.closest ? e.target.closest("button[data-mode]") : null;
       if(b) setMode(b.getAttribute("data-mode"));
     });
   })();
-  var _showHas = $("showHas"); if(_showHas) _showHas.addEventListener("change", function(){ onlyHas = !!this.checked; expanded=false; render(); });
-  var _hideCX = $("hideCX"); if(_hideCX) _hideCX.addEventListener("change", function(){ hideCX = !!this.checked; expanded=false; render(); });
+  var _showHas = $("showHas"); if(_showHas) _showHas.addEventListener("change", function(){ var _st=hdrState(); onlyHas = !!this.checked; expanded=false; render(); scrollPreserveHdr(_st); });
+  var _hideCX = $("hideCX"); if(_hideCX) _hideCX.addEventListener("change", function(){ var _st=hdrState(); hideCX = !!this.checked; expanded=false; render(); scrollPreserveHdr(_st); });
   function toggleExpand(){
     if(!expanded){
       /* 展開前記住「而家」線喺畫面嘅位置，render 後放返同一位置，唔跳 */
@@ -1069,6 +1073,13 @@
     window.scrollTo(0, window.scrollY + (nl.getBoundingClientRect().top - wantTop));
   }
 
+  /* 2026-12-20 切換保留標題行顯示狀態（跟後備站 build 0619，規則同日期切換） */
+  function hdrState(){ var h=document.querySelector("header"); return {vis: window.scrollY < (h?h.offsetHeight:60), h: h?h.offsetHeight:60}; }
+  function scrollPreserveHdr(st){
+    if(st.vis){ window.scrollTo(0,0); return; }
+    if(typeof dateIdx!=="undefined" && dateIdx!==1){ window.scrollTo(0, st.h); return; }
+    scrollToEightAbove();
+  }
   /* 捲到「時間線上 8 班」嘅位置 */
   function scrollToEightAbove(){
     var nl = document.querySelector("tr.nowline");
@@ -1358,8 +1369,9 @@
         var all = thead.querySelectorAll("th");
         if(all[0]) all[0].classList.toggle("on", dirMode === "arr");
         if(all[1]) all[1].classList.toggle("on", dirMode === "dep");
+        var _st = hdrState();
         expanded = false; render();
-        if(typeof scrollToEightAbove === "function") scrollToEightAbove();
+        scrollPreserveHdr(_st);
         if(typeof showToast === "function") showToast(dirMode === "arr" ? "只顯示到港航班" : dirMode === "dep" ? "只顯示離港航班" : "已恢復全部顯示");
       }
       function bindDirPress(th, side){
