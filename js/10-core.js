@@ -18,21 +18,79 @@ if (!__HOST_OK) {
 }
 var DATA_URL = "https://raw.githubusercontent.com/xiaojianhk-lgtm/hkia-flight-board/main/data.json";
 var DATA_URL_W = "https://hkia-push.xiaojian-hk.workers.dev/data.json";
+var DATA_URL_BACKUP = "https://hkia-backup-data.xiaojian-hk.workers.dev/data.json";
+/* 2026-12-19 主頁數據後備（用戶下令）：連續 3 次攞唔到自己數據（Worker＋raw 都失敗）
+   或數據舊過 25 分鐘，自動改拉後備站數據並提示；之後每輪先試返自己，
+   成功兼新鮮即切回並提示恢復。T1M 本身用後備站數據，唔行呢套，行為零變動。 */
+var _mainDataFail = 0, _usingBackupData = false;
+function _fetchJsonTO(url, ms){
+  var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms) : null;
+  return fetch(url+"?_="+Date.now(), {cache:"no-store", signal: ctrl ? ctrl.signal : undefined})
+    .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .catch(function(e){ if(timer) clearTimeout(timer); throw e; });
+}
+function _dataAgeMin(d){
+  try{
+    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec((d && d.generated_at) || "");
+    if(!m) return Infinity;
+    var t = Date.parse(m[1]+"-"+m[2]+"-"+m[3]+"T"+m[4]+":"+m[5]+":00+08:00");
+    if(isNaN(t)) return Infinity;
+    return (Date.now() - t) / 60000;
+  }catch(e){ return Infinity; }
+}
+function _validData(d){ return !!(d && d.generated_at && d.dates && d.days); }
+function _setBackupMode(on){
+  if(on === _usingBackupData) return;
+  _usingBackupData = on;
+  try{
+    if(typeof showToast === "function")
+      showToast(on ? "主頁數據異常，暫用後備站數據" : "主頁數據已恢復", true);
+  }catch(e){}
+}
 function fetchDataJson(){
   if (!__HOST_OK) return Promise.reject(new Error("unauthorized host"));
   /* T1M 專頁：t1m.html 設咗 window.__T1M_DATA_URL（後備站 Worker，即場打機管局 API），
      主頁唔設呢個 flag，行返原路，行為零變動 */
-  var primary = (typeof window !== "undefined" && window.__T1M_DATA_URL) ? window.__T1M_DATA_URL : DATA_URL_W;
-  return fetch(primary+"?_="+Date.now(), {cache:"no-store"})
-    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
-    .catch(function(){
-      return fetch(DATA_URL_W+"?_="+Date.now(), {cache:"no-store"})
-        .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
-    })
-    .catch(function(){
-      return fetch(DATA_URL+"?_="+Date.now(), {cache:"no-store"})
-        .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
-    });
+  if (typeof window !== "undefined" && window.__T1M_DATA_URL) {
+    var primary = window.__T1M_DATA_URL;
+    return fetch(primary+"?_="+Date.now(), {cache:"no-store"})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .catch(function(){
+        return fetch(DATA_URL_W+"?_="+Date.now(), {cache:"no-store"})
+          .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
+      })
+      .catch(function(){
+        return fetch(DATA_URL+"?_="+Date.now(), {cache:"no-store"})
+          .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
+      });
+  }
+  function own(){
+    return _fetchJsonTO(DATA_URL_W, 4000).catch(function(){ return _fetchJsonTO(DATA_URL, 4000); });
+  }
+  function backup(){ return _fetchJsonTO(DATA_URL_BACKUP, 5000); }
+  return own().then(function(d){
+    if(!_validData(d)) throw new Error("bad data");
+    if(_dataAgeMin(d) > 25){
+      return backup().then(function(b){
+        if(_validData(b) && _dataAgeMin(b) < _dataAgeMin(d)){ _setBackupMode(true); return b; }
+        return d;
+      }).catch(function(){ return d; });
+    }
+    _mainDataFail = 0;
+    _setBackupMode(false);
+    return d;
+  }).catch(function(err){
+    _mainDataFail++;
+    if(_mainDataFail >= 3 || _usingBackupData){
+      return backup().then(function(b){
+        if(!_validData(b)) throw err;
+        _setBackupMode(true);
+        return b;
+      });
+    }
+    throw err;
+  });
 }
   var DB = null, dateIdx = 1, query = "", starOnly = false, chgOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班；chgOnly：變動掣篩選（2026-12-08，T1M 跟後備站），淨顯示有變動又未完航班 */
   var hideCargo = true, hidePax = false, onlyHas = true, hideCX = false, dirMode = "both";
