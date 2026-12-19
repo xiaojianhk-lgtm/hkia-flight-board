@@ -23,6 +23,15 @@ var DATA_URL_BACKUP = "https://hkia-backup-data.xiaojian-hk.workers.dev/data.jso
    或數據舊過 25 分鐘，自動改拉後備站數據並提示；之後每輪先試返自己，
    成功兼新鮮即切回並提示恢復。T1M 本身用後備站數據，唔行呢套，行為零變動。 */
 var _mainDataFail = 0, _usingBackupData = false;
+var _t1mDataFail = 0, _t1mUsingMainData = false;
+function _setT1MMainMode(on){
+  if(on === _t1mUsingMainData) return;
+  _t1mUsingMainData = on;
+  try{
+    if(typeof showToast === "function")
+      showToast(on ? "T1M 數據異常，暫用主頁數據" : "T1M 數據已恢復", true);
+  }catch(e){}
+}
 function _fetchJsonTO(url, ms){
   var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms) : null;
@@ -53,17 +62,34 @@ function fetchDataJson(){
   /* T1M 專頁：t1m.html 設咗 window.__T1M_DATA_URL（後備站 Worker，即場打機管局 API），
      主頁唔設呢個 flag，行返原路，行為零變動 */
   if (typeof window !== "undefined" && window.__T1M_DATA_URL) {
+    /* T1M 數據後備（2026-12-19 用戶下令）：本身用後備站數據，連續 3 次攞唔到
+       或數據舊過 12 分鐘，自動改拉主頁數據（hkia-push Worker，唔得再試 raw）並提示；
+       之後每輪先試返後備站，成功兼新鮮即切回並提示恢復。主頁唔行呢段。 */
     var primary = window.__T1M_DATA_URL;
-    return fetch(primary+"?_="+Date.now(), {cache:"no-store"})
-      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
-      .catch(function(){
-        return fetch(DATA_URL_W+"?_="+Date.now(), {cache:"no-store"})
-          .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
-      })
-      .catch(function(){
-        return fetch(DATA_URL+"?_="+Date.now(), {cache:"no-store"})
-          .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
-      });
+    var ownT = function(){ return _fetchJsonTO(primary, 5000); };
+    var mainT = function(){ return _fetchJsonTO(DATA_URL_W, 4000).catch(function(){ return _fetchJsonTO(DATA_URL, 4000); }); };
+    return ownT().then(function(d){
+      if(!_validData(d)) throw new Error("bad data");
+      if(_dataAgeMin(d) > 12){
+        return mainT().then(function(m){
+          if(_validData(m) && _dataAgeMin(m) < _dataAgeMin(d)){ _setT1MMainMode(true); return m; }
+          return d;
+        }).catch(function(){ return d; });
+      }
+      _t1mDataFail = 0;
+      _setT1MMainMode(false);
+      return d;
+    }).catch(function(err){
+      _t1mDataFail++;
+      if(_t1mDataFail >= 3 || _t1mUsingMainData){
+        return mainT().then(function(m){
+          if(!_validData(m)) throw err;
+          _setT1MMainMode(true);
+          return m;
+        });
+      }
+      throw err;
+    });
   }
   function own(){
     return _fetchJsonTO(DATA_URL_W, 4000).catch(function(){ return _fetchJsonTO(DATA_URL, 4000); });
