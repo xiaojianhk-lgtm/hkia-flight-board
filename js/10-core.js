@@ -346,7 +346,7 @@ function fetchDataJson(){
         /* T1M 跟後備站（2026-12-19）：已讀後時間再變少於 15 分鐘不重新紅 */
         var ackDiff = (w && w.ackEst && f.est) ? Math.abs(toMin(f.est) - toMin(w.ackEst)) : 999;
         if(ackDiff > 720) ackDiff = 1440 - ackDiff;
-        time = !!(f.est && f.est !== "—" && f.est !== f.eta && ackDiff >= 15);
+        time = !!(f.est && f.est !== "—" && f.est !== f.eta && ackDiff >= BS.ackReredMin);
       }else{
         time = !!(f.est && f.est !== "—" && f.est !== f.eta && f.est !== (w && w.ackEst));
       }
@@ -431,6 +431,53 @@ function fetchDataJson(){
     }catch(e){}
   }
   loadAirlineLists();
+  /* 統一設定（2026-12-20 管理空間）：管理頁／管理空間改，呢度開頁讀；
+     讀唔到用下面舊寫死預設，絕不白屏。 */
+  var BS = { remindArrMin: 10, remindDepMin: 60, anomalyArrMin: 120, anomalyDepMin: 15, ackReredMin: 15 };
+  var BOARD_SETTINGS_URL = "https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json";
+  function loadBoardSettings(){
+    try{
+      fetch(BOARD_SETTINGS_URL, { cache: "no-store" }).then(function(r){
+        if(!r.ok) return null; return r.json();
+      }).then(function(st){
+        if(!st) return;
+        var changed = false;
+        function num(k, lo, hi){ if(typeof st[k] === "number" && st[k] >= lo && st[k] <= hi && st[k] !== BS[k]){ BS[k] = st[k]; changed = true; } }
+        num("remindArrMin", 1, 180); num("remindDepMin", 1, 360);
+        num("anomalyArrMin", 5, 720); num("anomalyDepMin", 5, 720); num("ackReredMin", 1, 180);
+        
+        /* 公告橫額 */
+        try{
+          var ann = document.getElementById("announceBar");
+          if(ann){
+            var txt = (typeof st.announcement === "string") ? st.announcement.trim() : "";
+            ann.textContent = txt; ann.hidden = !txt;
+          }
+        }catch(e){}
+        /* 預設顯示：淨係用戶未撳過篩選、且唔係 T1M 先套用 */
+        try{
+          if(!window.__filterTouched && !(typeof T1M_AIRLINES !== "undefined" && T1M_AIRLINES)){
+            if(st.defaultCargo === true){ hideCargo = false; hidePax = true; changed = true;
+              var seg = document.getElementById("modeSeg");
+              if(seg){ var bs2 = seg.querySelectorAll("button"); for(var i=0;i<bs2.length;i++) bs2[i].classList.toggle("on", bs2[i].getAttribute("data-mode") === "cargo"); }
+            }
+            if(typeof st.defaultWeHandle === "boolean" && st.defaultWeHandle !== onlyHas){ onlyHas = st.defaultWeHandle; changed = true;
+              var sh = document.getElementById("showHas"); if(sh) sh.checked = onlyHas; }
+            if(typeof st.defaultOther === "boolean" && st.defaultOther !== hideCX){ hideCX = st.defaultOther; changed = true;
+              var hc = document.getElementById("hideCX"); if(hc) hc.checked = hideCX; }
+          }
+        }catch(e){}
+        if(changed && typeof DB !== "undefined" && DB){ try{ if(typeof renderIfIdle === "function") renderIfIdle(); else if(typeof render === "function" && !detailKey) render(); }catch(e){} }
+      }).catch(function(){});
+    }catch(e){}
+  }
+  try{
+    document.addEventListener("click", function(e){
+      if(e.target && e.target.closest && e.target.closest("#modeSeg,#showHas,#hideCX")) window.__filterTouched = true;
+    }, true);
+  }catch(e){}
+  loadBoardSettings();
+
   var LCC_HIDE = ["UO","Z2","QZ","AK","FD"];
   function isHasFlight(f){
     var code = opId(f).replace(/\s/g,"").substring(0,2).toUpperCase();

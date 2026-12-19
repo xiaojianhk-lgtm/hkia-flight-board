@@ -448,7 +448,7 @@
           var eta=mins(f.eta), est=mins(f.est);
           if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
             var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
-            if(delay>=(typ==="arrival"?120:15)){
+            if(delay>=(typ==="arrival"?BS.anomalyArrMin:BS.anomalyDepMin)){
               var k2 = dk+fid+typ+"delay";
               if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班異動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>"); }
             }
@@ -974,7 +974,7 @@
     if(!d) return false;
     var absMs = Date.parse(d + "T" + t + ":00+08:00");
     if(isNaN(absMs)) return false;
-    var remMin = typ === "arrival" ? 10 : 60;
+    var remMin = typ === "arrival" ? BS.remindArrMin : BS.remindDepMin;
     return nowMs >= absMs - remMin * 60000 && nowMs < absMs;
   }
   function checkFlightWatch(){
