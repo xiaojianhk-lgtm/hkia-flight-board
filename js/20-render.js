@@ -60,10 +60,10 @@
       /* v225：有本地機尾號先畫兩行細字，冇／出錯一律畫返航點（50-reg.js 載入失敗都唔會死頁） */
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
       try{ if(typeof regApcCell === "function") apcHtml = regApcCell(typ,f); }catch(e){}
-      /* 組數顯示（淨 T1M，2026-12-21 跟後備站改版）：行左邊色條同組同色、膠囊灰色不用顏色、Bay 不圈；主頁 teamOf 回空，輸出同舊版一樣 */
-      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt' style='border-color:#888"+(teamList(typ,f).length>1?";font-size:10px;padding:1px 5px":"")+"'>"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
+      /* 組數顯示（淨 T1M，2026-12-21 跟後備站改版）：淺灰色條＋淺灰膠囊（淺色 #bbb、深色 #666）、長按才亮同組、Bay 不圈；主頁 teamOf 回空，輸出同舊版一樣 */
+      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt' style='border-color:var(--teamgrey,#bbb)"+(teamList(typ,f).length>1?";font-size:10px;padding:1px 5px":"")+"'>"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
       var bayCell = "<td class='bayc'>"+standHtml(typ,f)+"</td>";
-      var teamBar = teamOf(typ,f) ? " style='border-left:4px solid "+teamColor(teamList(typ,f)[0])+"'" : "";
+      var teamBar = teamOf(typ,f) ? " style='border-left:4px solid var(--teamgrey,#bbb)'" : "";
       var rowKeyAttr = TEAM_ON ? " data-key='"+esc(key)+"'" : "";
       if(typ === 'arrival'){
         html += "<tr class='"+cls+"'"+teamBar+" data-k='"+i+"'"+rowKeyAttr+">"+fidCell+"<td></td>"+
