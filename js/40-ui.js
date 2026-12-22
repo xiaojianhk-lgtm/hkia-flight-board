@@ -171,7 +171,7 @@
       }
     }
   });
-  /* T1M 批量清除（2026-12-19 跟後備站）：長按異動／星掣（只喺該模式開啟時）彈選項。
+  /* T1M 批量清除（2026-12-19 跟後備站）：長按變動／星掣（只喺該模式開啟時）彈選項。
      主頁 T1M_LOCAL_WATCH 未定義，成段唔行，主頁長按行為不變。 */
   if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH){
     var _lpReset = function(){
@@ -1122,7 +1122,7 @@
   });
 
   /* 關於 */
-  /* T1M 異動通知開關（2026-12-19）：淨本機，唔同步伺服器、唔推送 */
+  /* T1M 變動通知開關（2026-12-19）：淨本機，唔同步伺服器、唔推送 */
   (function(){
     if(typeof T1M_LOCAL_WATCH === "undefined" || !T1M_LOCAL_WATCH) return;
     var KEY = "hkia-t1m-chgalert-v1";
@@ -1134,7 +1134,7 @@
     function sync(){
       cfg = { on: els.on.checked, bay: els.bay.checked, delay: els.delay.checked };
       try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
-      if(typeof showToast === "function") showToast(cfg.on ? "異動通知已開啟" : "異動通知已關閉");
+      if(typeof showToast === "function") showToast(cfg.on ? "變動通知已開啟" : "變動通知已關閉");
       if(cfg.on && typeof checkT1MChangeAlerts === "function"){ checkT1MChangeAlerts(); if(typeof flushAlerts === "function") flushAlerts(); }
     }
     els.on.addEventListener("change", sync);

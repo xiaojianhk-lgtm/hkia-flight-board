@@ -421,7 +421,7 @@
     }).join("");
     queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html);
   }
-  /* T1M 異動頁內通知（2026-12-19 用戶定：只做頁內、唔做推送）：跟後備站同一邏輯，
+  /* T1M 變動頁內通知（2026-12-19 用戶定：只做頁內、唔做推送）：跟後備站同一邏輯，
      範圍淨 T1M 五間客機；開關喺「關於」頁，狀態存本機。主頁 T1M_LOCAL_WATCH 未定義，永遠唔行。 */
   var _t1mSeen = {};
   try{ _t1mSeen = JSON.parse(localStorage.getItem("hkia-t1m-hasseen-v1") || "{}"); }catch(e){}
@@ -443,14 +443,14 @@
           var pre = dk!==today ? "明日 " : "";
           if(cfg.bay!==false && f.stand_old && f.stand && f.stand!=="—" && recent(f.stand_changed_at)){
             var k1 = dk+fid+typ+"bay"+f.stand_changed_at;
-            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班異動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>"); }
+            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>"); }
           }
           var eta=mins(f.eta), est=mins(f.est);
           if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
             var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
             if(delay>=(typ==="arrival"?BS.anomalyArrMin:BS.anomalyDepMin)){
               var k2 = dk+fid+typ+"delay";
-              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班異動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>"); }
+              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>"); }
             }
           }
         });
