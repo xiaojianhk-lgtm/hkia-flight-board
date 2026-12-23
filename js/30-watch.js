@@ -457,7 +457,26 @@
     if(e.target && e.target.closest && (e.target.closest("#notifhist") || e.target.closest("#bellBtn"))) return;
     closeNotifHistory();
   });
-  function queueAlert(title, html, undo){
+  /* 鈴鐺記錄時間＝事件本身時間，唔係開頁見到嗰刻（2026-12-23 用戶要求）：
+     轉 bay／延誤用變動鐘點，提醒用應彈時間，冇就用數據生成時間。 */
+  function hmEventTs(hm, dateStr){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hm || "");
+    if(!m) return null;
+    var d = dateStr || (DB && DB.dates && DB.dates[1]) || "";
+    if(!d) return null;
+    var ts = Date.parse(d + "T" + ("0"+m[1]).slice(-2) + ":" + m[2] + ":00+08:00");
+    if(isNaN(ts)) return null;
+    if(ts > Date.now() + 12*3600*1000) ts -= 24*3600*1000; /* 跨午夜鐘點屬尋日 */
+    return ts;
+  }
+  function dataGenTs(){
+    if(DB && DB.generated_at){
+      var ts = Date.parse(String(DB.generated_at).replace(" HKT","").replace(" ","T") + ":00+08:00");
+      if(!isNaN(ts)) return ts;
+    }
+    return Date.now();
+  }
+  function queueAlert(title, html, undo, eventTs){
     if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     var arr = loadPendingAlerts();
     for(var i = 0; i < arr.length; i++){
@@ -471,7 +490,7 @@
     arr.push(item);
     savePendingAlerts(arr);
     pendingAlerts = arr;
-    if(T1M_LOCAL_WATCH) recordNotif(title, html, item.ts); /* 鈴鐺記錄淨 T1M */
+    if(T1M_LOCAL_WATCH) recordNotif(title, html, eventTs || item.ts); /* 鈴鐺記錄淨 T1M，時間用事件時間 */
   }
   function flushAlerts(){
     if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
@@ -508,7 +527,7 @@
         return "<div><b>"+esc(opId(it.f))+"</b> "+(it.typ === "arrival" ? "到港" : "離港")+" · "+esc(eff(it.f))+"</div>";
       }).join("");
     }).join("");
-    queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html);
+    queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html, null, dataGenTs());
   }
   /* T1M 變動頁內通知（2026-12-19 用戶定：只做頁內、唔做推送）：跟後備站同一邏輯，
      範圍淨 T1M 五間客機；開關喺「關於」頁，狀態存本機。主頁 T1M_LOCAL_WATCH 未定義，永遠唔行。 */
@@ -532,14 +551,14 @@
           var pre = dk!==today ? "明日 " : "";
           if(cfg.bay!==false && f.stand_old && f.stand && f.stand!=="—" && recent(f.stand_changed_at)){
             var k1 = dk+fid+typ+"bay"+f.stand_changed_at;
-            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>"); }
+            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>", null, hmEventTs(f.stand_changed_at, dk) || dataGenTs()); }
           }
           var eta=mins(f.eta), est=mins(f.est);
           if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
             var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
             if(delay>=(typ==="arrival"?BS.anomalyArrMin:BS.anomalyDepMin)){
               var k2 = dk+fid+typ+"delay";
-              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>"); }
+              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>", null, hmEventTs(f.est_changed_at, dk) || dataGenTs()); }
             }
           }
         });
@@ -1236,7 +1255,15 @@
       return "<div style='margin-bottom:6px'><b>"+esc(it.fid.split("|")[0])+"</b>"+esc(dateLabel)+" "+(it.typ === "arrival" ? "到港" : "離港")+"</div>"+
         "<div>"+whenTxt+" · 時間 <b>"+esc(eff(it.f))+"</b>"+bayTxt+"</div>";
     }).join("");
-    queueAlert("⏰ 即將到港／起飛", html);
+    var _ets = list.map(function(it){
+      var t = eff(it.f), d = null;
+      try{ d = effDate(it.f); }catch(e){}
+      if(!d) d = it.sdate || "";
+      var absMs = (t && t !== "—" && d) ? Date.parse(d + "T" + t + ":00+08:00") : NaN;
+      if(isNaN(absMs)) return dataGenTs();
+      return absMs - (it.typ === "arrival" ? BS.remindArrMin : BS.remindDepMin) * 60000;
+    });
+    queueAlert("⏰ 即將到港／起飛", html, null, Math.min.apply(null, _ets));
   }
   function flightAlert(list){
     var html = list.map(function(it){
@@ -1251,7 +1278,8 @@
         "<div>時間：<b>"+esc(eff(it.f))+"</b></div>"+
         "<div>泊位：<b>"+esc(it.bay)+"</b></div>";
     }).join("");
-    queueAlert("🔔 指定航班已有泊位", html);
+    var _bts = list.map(function(it){ return hmEventTs(it.f.stand_changed_at, it.sdate) || dataGenTs(); });
+    queueAlert("🔔 指定航班已有泊位", html, null, Math.min.apply(null, _bts));
   }
 
 
