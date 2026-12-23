@@ -36,6 +36,7 @@
 
     /* 而家分隔線（只限今天） */
     var showNow = (dateIdx === 1 && items.length > 0);
+    var teamLast = TEAM_ON ? teamLastMap() : {}; /* 同組最後一班膠囊轉國泰綠（淨 T1M） */
     var nowLabel = showNow ? now2 : "";
     divPos = Math.max(0, divPos - start);
 
@@ -52,7 +53,9 @@
       var fwId = ""; try{ fwId = opId(f).toUpperCase(); }catch(e){}
       var isFw = false;
       try{ if(typeof flightWatches !== "undefined" && (flightWatches[fwId] || flightWatches[fwId + "|" + typ])) isFw = true; }catch(e){}
-      var cls = "rw"+(typ==="arrival"?" arr":" dep")+(hn?" noted":"")+(f.cancelled?" cancelled":"")+((TEAM_ON && hlTeam && teamList(typ,f).indexOf(hlTeam)!==-1)?" teamhl":"");
+      /* 隔行底色按航班次序定 alt、唔計詳情行，開合唔閃（淨 T1M，跟後備站；主頁維持 nth-child） */
+      var _altPos = (items.length > showN ? 1 : 0) + i + ((showNow && i >= divPos) ? 1 : 0) + 1;
+      var cls = "rw"+((TEAM_ON && _altPos % 2 === 0) ? " alt" : "")+(typ==="arrival"?" arr":" dep")+(hn?" noted":"")+(f.cancelled?" cancelled":"")+((TEAM_ON && hlTeam && teamList(typ,f).indexOf(hlTeam)!==-1)?" teamhl":"");
       var key = itemKey(it);
       var ilv = inspLevel(typ, f);
       var adir = "<span class='adir'>"+(typ==="arrival"?"↓":"↑")+"</span>";
@@ -61,7 +64,7 @@
       var apcHtml = "<td class='apc'>"+esc(apCode(typ,f))+"</td>";
       try{ if(typeof regApcCell === "function") apcHtml = regApcCell(typ,f); }catch(e){}
       /* 組數顯示（淨 T1M，2026-12-21 跟後備站改版）：淺灰色條＋淺灰膠囊（淺色 #bbb、深色 #666）、長按才亮同組、Bay 不圈；主頁 teamOf 回空，輸出同舊版一樣 */
-      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt' style='border-color:var(--teamgrey,#bbb)"+(teamList(typ,f).length>1?";font-size:10px;padding:1px 5px":"")+"'>"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
+      var teamCell = "<td class='tcol'>"+(teamOf(typ,f)?"<span class='teamtxt' style='border-color:"+(teamLast[key] ? "var(--cxgreen);color:var(--cxgreen)" : "var(--teamgrey,#bbb)")+(teamList(typ,f).length>1?";font-size:10px;padding:1px 5px":"")+"'>"+esc(teamDisplay(typ,f))+"</span>":"")+"</td>";
       var bayCell = "<td class='bayc'>"+standHtml(typ,f)+"</td>";
       var teamBar = teamOf(typ,f) ? " style='border-left:4px solid var(--teamgrey,#bbb)'" : "";
       var rowKeyAttr = TEAM_ON ? " data-key='"+esc(key)+"'" : "";
@@ -154,6 +157,29 @@
     }
     /* 星掣（2026-11-21）：每次 render 更新星掣狀態＋數字章 */
     try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
+    /* 詳情平滑滑下展開（2026-12-22）：淨用戶點開嗰次（detailAnimKey 對得上）先動畫，
+       由 0 高＋透明滑到實際高度；動畫完清走 inline max-height，之後內容變高（組數膠囊等）唔受限 */
+    if(TEAM_ON && detailAnimKey && detailAnimKey === detailKey){
+      var _dd = document.querySelector("#rows tr.drow .ddetail");
+      if(_dd){
+        detailAnimKey = null;
+        var _h = _dd.scrollHeight;
+        var _td = _dd.parentElement;
+        /* 起點要真 0 高：卡片 padding／邊框同 td padding 一齊由 0 展開，唔係一出就跳約34px再停一停 */
+        _dd.style.maxHeight = "0px"; _dd.style.opacity = "0";
+        _dd.style.paddingTop = "0px"; _dd.style.paddingBottom = "0px"; _dd.style.borderWidth = "0px";
+        if(_td){ _td.style.paddingTop = "0px"; _td.style.paddingBottom = "0px"; }
+        void _dd.offsetHeight;
+        _dd.style.maxHeight = _h + "px"; _dd.style.opacity = "1";
+        _dd.style.paddingTop = ""; _dd.style.paddingBottom = ""; _dd.style.borderWidth = "";
+        if(_td){ _td.style.paddingTop = ""; _td.style.paddingBottom = ""; }
+        setTimeout(function(){ _dd.style.maxHeight = ""; _dd.style.opacity = ""; }, 320);
+      }
+      /* drow 未入 DOM（配對跳轉要展開全部再 render）就留住旗，下次 render 先播 */
+    }else if(detailAnimKey && detailAnimKey !== detailKey){
+      detailAnimKey = null;
+    }
+
     /* 變動掣（2026-12-08，T1M）：每次 render 更新 ! 掣狀態＋數字章；主頁冇 #chgBtn，函數會即刻 return，唔影響主頁 */
     try{ if(typeof updateChgBtn === "function") updateChgBtn(); }catch(e){}
     /* 關注中卡片：每次 render 更新卡片（主頁＋T1M 都有 #watchCard） */
@@ -163,7 +189,16 @@
       if(DB && DB.dates && DB.days){
         var _g = getLists();
         var _qc = $("qcounts");
-        if(_qc) _qc.textContent = "（到港" + _g.arr.length + "班/離港" + _g.dep.length + "班）";
+        if(_qc){
+          if(TEAM_ON){
+            _qc.textContent = "(Arr:" + _g.arr.length + "/Dep:" + _g.dep.length + ")";
+            var _qi = $("q");
+            if(_qi){
+              var _hasq = _qi.parentElement && _qi.parentElement.classList.contains("hasq");
+              _qi.style.paddingRight = ((_hasq ? 42 : 10) + _qc.offsetWidth + 10) + "px";
+            }
+          }else _qc.textContent = "（到港" + _g.arr.length + "班/離港" + _g.dep.length + "班）";
+        }
         /* 主頁頭頂計數：T1M 冇 #adCount 會 skip；唔加返呢行主頁會永遠顯示「—」 */
         var _ac = $("adCount");
         if(_ac) _ac.textContent = "到港 " + _g.arr.length + " / 離港 " + _g.dep.length;
@@ -176,6 +211,7 @@
      getElementById 攞第一個——要讀返觸發嗰行詳情入面嗰個，否則打咗嘅字會唔見。 */
   function commitNote(srcEl, animate){
     var ni = null, si = null, k = noteEditingKey;
+    var gapTeams = null, gapUndo = null; /* 組數有改先喺保存後檢查時間差；gapUndo 供提示「取消」撤銷（淨 T1M） */
     noteEditingKey = null;
     var wrap = null;
     if(srcEl && srcEl.closest){
@@ -197,18 +233,24 @@
     if(k){
       WATCH[k] = WATCH[k] || {};
       var hadNote = !!(WATCH[k] && WATCH[k].note);
+      var oldTeam = (WATCH[k] && WATCH[k].team) || "";
       if(ni){ var v = ni.value.trim(); if(v) WATCH[k].note = v; else delete WATCH[k].note; }
       if(si){ var s = si.value.trim().toUpperCase(); if(s) WATCH[k].stand = s; else delete WATCH[k].stand; }
       if(TEAM_ON && ti){
         /* 組數保存（跟後備站）：空格／逗號分隔、自動大寫、每組限 6 字、最多兩組 */
-        var parts = ti.value.split(/[\s,，、·]+/).map(function(x){ return x.trim().toUpperCase().slice(0,6); }).filter(Boolean).slice(0,2);
+        var parts = ti.value.split(/[\s,，、·]+/).map(function(x){ return x.trim().toUpperCase().slice(0,6); }).filter(function(x,i,a){ return x && a.indexOf(x) === i; }).slice(0,2); /* 去重 */
         if(parts.length){ WATCH[k].team = parts.join(" "); parts.forEach(pushTeamRecent); }
         else delete WATCH[k].team;
+        var newTeam = (WATCH[k] && WATCH[k].team) || "";
+        if(newTeam !== oldTeam){
+          gapTeams = (oldTeam + " " + newTeam).split(/\s+/).filter(function(x,i,a){ return x && a.indexOf(x) === i; });
+          gapUndo = {key: k, oldTeam: oldTeam, newTeam: newTeam};
+        }
       }
       var hasNoteNow = !!(WATCH[k] && WATCH[k].note);
       if(!WATCH[k].note && !WATCH[k].stand && !(TEAM_ON && WATCH[k].team) && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; /* Batch2 E：有 ack 唔刪 entry；T1M 有組數都唔刪 */
       saveWatch();
-      if(TEAM_ON) detailKey = null; /* T1M 跟後備站：保存一律收起詳情（主頁維持舊行為） */
+      if(TEAM_ON){ detailKey = null; try{ var _ae=document.activeElement; if(_ae && (_ae.id==="noteInput"||_ae.id==="teamInput"||_ae.id==="teamListInput")) _ae.blur(); }catch(e){} } /* T1M：保存收起、收鍵盤唔捲位（2026-12-23） */
       else if(!(WATCH[k] && WATCH[k].note)) detailKey = null;
       /* 備註 ↔ 關注聯動：新加備註自動關注；刪備註嗰陣若果關注係自動加嘅就一齊取消 */
       if(hasNoteNow && !hadNote && typeof syncNoteWatch === "function") syncNoteWatch(k, true);
@@ -227,12 +269,12 @@
         } else {
           drow.classList.add("closing");
         }
-        setTimeout(function(){ if(TEAM_ON){ renderIfIdle(); scrollRowToTop(k); } else render(); }, 270);
+        setTimeout(function(){ if(TEAM_ON){ renderIfIdle(); if(gapTeams && typeof checkTeamGaps === "function") checkTeamGaps(gapTeams, gapUndo); } else render(); }, 300);
         return;
       }
     }
     render();
-    if(TEAM_ON && detailKey === null && k) scrollRowToTop(k);
+    if(TEAM_ON && gapTeams && typeof checkTeamGaps === "function") checkTeamGaps(gapTeams, gapUndo);
   }
   /* 保存收起後，該航班捲到標題欄下第一行（淨 T1M，跟後備站 2026-12-16 用戶要求） */
   function scrollRowToTop(k){

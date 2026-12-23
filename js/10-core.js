@@ -118,6 +118,7 @@ function fetchDataJson(){
     throw err;
   });
 }
+  var detailAnimKey = null; /* 淨 T1M 用：點開詳情先播滑下動畫，刷新唔重播 */
   var DB = null, dateIdx = 1, query = "", starOnly = false, chgOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班；chgOnly：變動掣篩選（2026-12-08，T1M 跟後備站），淨顯示有變動又未完航班 */
   var hideCargo = true, hidePax = false, onlyHas = true, hideCX = false, dirMode = "both";
   /* T1M 專頁 config：t1m.html 經 window.__T1M_AIRLINES 傳航空公司名單、window.__T1M_WATCH_KEY 分開存備註；
@@ -250,6 +251,50 @@ function fetchDataJson(){
     return TEAM_COLORS[i % TEAM_COLORS.length];
   }
   function teamDisplay(typ, f){ return teamList(typ, f).join("·"); }
+  /* 同組最後一班（2026-12-21 用戶定）：時間後面再無相同組數嗰班，
+     膠囊轉國泰綠；後面仲有同組就維持灰色。一班兩組逐組判斷，
+     兩組都係最後一班先綠，任一組後面仲有同組就維持灰色。
+     掃全部日期數據（唔受篩選／顯示窗口影響），
+     次序同組數時間差提示一致（離港提早 50 分鐘計工作次序），
+     取消航班唔計。回傳 {watchKey:true}。 */
+  function teamLastMap(){
+    var out = {};
+    if(!TEAM_ON) return out; /* 淨 T1M，主頁零變動 */
+    if(!DB || !DB.days) return out;
+    var anyTeam = false;
+    Object.keys(WATCH).forEach(function(k){ if(WATCH[k] && WATCH[k].team) anyTeam = true; });
+    if(!anyTeam) return out;
+    var best = {}; /* team -> {key, sort, abs} */
+    var flightTeams = {}; /* watchKey -> [team,...] 去重 */
+    Object.keys(DB.days).forEach(function(dk){
+      ["arrival", "departure"].forEach(function(typ){
+        ((DB.days[dk] && DB.days[dk][typ]) || []).forEach(function(f){
+          if(!f || f.cancelled) return;
+          f._sdate = dk;
+          var teams = teamList(typ, f);
+          if(!teams.length) return;
+          var abs = flightAbsMs(f, dk);
+          if(abs === null) abs = -9e15; /* 無時間排最前：有同組喺後面就唔係最後，淨得佢一班就係最後 */
+          var sort = abs - (typ === "departure" ? 50 * 60000 : 0);
+          var key = watchKey(typ, f);
+          var seenT = {};
+          flightTeams[key] = flightTeams[key] || [];
+          teams.forEach(function(t){
+            if(seenT[t]) return; seenT[t] = 1;
+            if(flightTeams[key].indexOf(t) === -1) flightTeams[key].push(t);
+            var b = best[t];
+            if(!b || sort > b.sort || (sort === b.sort && (abs > b.abs || (abs === b.abs && key > b.key))))
+              best[t] = {key: key, sort: sort, abs: abs};
+          });
+        });
+      });
+    });
+    Object.keys(flightTeams).forEach(function(key){
+      var ts = flightTeams[key];
+      if(ts.length && ts.every(function(t){ return best[t] && best[t].key === key; })) out[key] = true;
+    });
+    return out;
+  }
   var TEAM_PRESET_KEY = "hkia-t1m-team-presets-v1", TEAM_RECENT_KEY = "hkia-t1m-team-recent-v1", TEAM_DAY_KEY = "hkia-t1m-team-day-v1";
   /* 組數日界線 05:00（跟後備站：每日 05:00 清空組數＋今日清單＋最近用過，備註／關注不受影響） */
   function teamDayStr(){ var d = new Date(Date.now() - 5*3600*1000); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -265,18 +310,35 @@ function fetchDataJson(){
       if(changed) saveWatch();
       localStorage.removeItem(TEAM_PRESET_KEY);
       localStorage.removeItem(TEAM_RECENT_KEY);
+      try{ localStorage.removeItem(TEAM_GAP_KEY); }catch(e){} /* 新一日舊衝突簽名唔好擋新提示 */
       localStorage.setItem(TEAM_DAY_KEY, day);
     }catch(e){}
+  }
+  /* 組數清單由小至大（2026-12-21 用戶要求）：自然排序，A01 A05 A10 B02，
+     數字段按數值比（唔係字串 A10 排喺 A2 前）。保存同顯示都排，
+     舊清單未排序顯示時亦自動排好。 */
+  function sortTeamList(list){
+    return (list || []).slice().sort(function(a, b){
+      var ta = String(a).toUpperCase().match(/\d+|\D+/g) || [], tb = String(b).toUpperCase().match(/\d+|\D+/g) || [];
+      for(var i = 0; i < Math.max(ta.length, tb.length); i++){
+        if(ta[i] === undefined) return -1;
+        if(tb[i] === undefined) return 1;
+        var na = /^\d+$/.test(ta[i]), nb = /^\d+$/.test(tb[i]);
+        if(na && nb){ var d = parseInt(ta[i], 10) - parseInt(tb[i], 10); if(d) return d; }
+        else if(ta[i] !== tb[i]) return ta[i] < tb[i] ? -1 : 1;
+      }
+      return String(a) < String(b) ? -1 : (String(a) > String(b) ? 1 : 0);
+    });
   }
   function teamPresets(){
     if(!TEAM_ON) return [];
     try{
       var o = JSON.parse(localStorage.getItem(TEAM_PRESET_KEY));
-      if(o && o.date === teamDayStr() && Array.isArray(o.list)) return o.list;
+      if(o && o.date === teamDayStr() && Array.isArray(o.list)) return sortTeamList(o.list);
     }catch(e){}
     return [];
   }
-  function saveTeamPresets(list){ if(!TEAM_ON) return; try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify({date: teamDayStr(), list: list})); }catch(e){ saveFailToast(); } }
+  function saveTeamPresets(list){ if(!TEAM_ON) return; try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify({date: teamDayStr(), list: sortTeamList(list)})); }catch(e){ saveFailToast(); } }
   function teamRecent(){
     if(!TEAM_ON) return [];
     try{ var a = JSON.parse(localStorage.getItem(TEAM_RECENT_KEY)); if(Array.isArray(a)) return a; }catch(e){}
@@ -312,6 +374,168 @@ function fetchDataJson(){
          "<div class='notewrap'><input id='teamListInput' class='noteinput' style='flex:1;min-width:0;width:auto;' placeholder='輸入今日組數，以空格分隔' value='"+esc(teamPresets().join(" ")).replace(/"/g,"&quot;")+"'>"+
          "<button class='nbtn' data-act='team-save-list' style='padding:6px 10px;font-size:13px;white-space:nowrap;'>保存清單</button></div></div>";
     return h;
+  }
+  /* 組數時間差提示（2026-12-21 用戶定案）：同組航班按工作次序相鄰兩班檢查，
+     保存組數後照保存、撞規則即彈提示；之後航班時間／狀態變動令相差改變，
+     重新檢查再提示一次（簽名去重，同一相差唔會每 3 分鐘重複彈）。
+     工作次序同板面排序一致：到港用有效時間，離港提早 50 分鐘計次序
+     （離港工作喺起飛前已開始／完成，所以離港→到港可以負 5 分鐘，
+     淨按有效時間排嗰條規則永遠唔會觸發）。相差一律用有效時間計：
+     到港 A 用 ata、L／E 用 ata／est、S（未有 est）用原定時間當 E 計；
+     離港用 ata／est／原定。取消航班唔計。
+     規則門檻讀統一設定 BS.teamGap*（管理頁可調，預設：到港E→到港E
+     差<35 或 >50 提示（35–50 唔提示）；到港E→離港 差<100；
+     到港A→到港E 差<25；到港A→離港 差<80；離港→到港差<-5；
+     離港→離港 差<50）。 */
+  var TEAM_GAP_KEY = "hkia-t1m-team-gap-v2";
+  try{ localStorage.removeItem("hkia-t1m-team-gap-v1"); }catch(e){} /* v1 殘留簽名清走 */ /* v2（2026-12-21）：v1 期間 teamGapConflicts 有未定義變數令提示全死，換 key 令現有衝突重新提示一次 */
+  function teamGapKind(typ, f){
+    if(typ !== "arrival") return "dep";
+    return isAtGateArr(f) ? "arrA" : "arrE"; /* L（落地未到閘）當 E 計，未到閘工作未完 */
+  }
+  function teamGapMark(typ, f){
+    if(f.ata && f.ata !== "—"){
+      if(typ === "arrival") return /^landed/i.test(f.status_raw || "") ? "L" : "A";
+      return "A";
+    }
+    return (f.est && f.est !== "—") ? "E" : "S";
+  }
+  function teamGapReason(prev, next, diff){
+    var g = (typeof BS !== "undefined" && BS) ? BS : {};
+    var v = function(k, fb){ return (typeof g[k] === "number" && isFinite(g[k])) ? g[k] : fb; };
+    if(prev.kind === "arrE" && next.kind === "arrE"){
+      var mn = v("teamGapArrEArrEMin", 35), mx = v("teamGapArrEArrEMax", 50);
+      if(diff < mn) return "少於" + mn + "分鐘";
+      if(diff > mx) return "多於" + mx + "分鐘";
+      return "";
+    }
+    if(prev.kind === "arrE" && next.kind === "dep"){ var a = v("teamGapArrEDep", 100); return diff < a ? "少於" + a + "分鐘" : ""; }
+    if(prev.kind === "arrA" && next.kind === "arrE"){ var b = v("teamGapArrAArrE", 25); return diff < b ? "少於" + b + "分鐘" : ""; }
+    if(prev.kind === "arrA" && next.kind === "dep"){ var c = v("teamGapArrADep", 80); return diff < c ? "少於" + c + "分鐘" : ""; }
+    if(prev.kind === "arrA" && next.kind === "arrA"){ var b2 = v("teamGapArrAArrE", 25); return diff < b2 ? "少於" + b2 + "分鐘" : ""; }
+    if(prev.kind === "dep" && next.kind !== "dep"){ var d = v("teamGapDepArr", -5); return diff < d ? (d < 0 ? ("↓早過↑多於" + (-d) + "分鐘") : ("相差少於" + d + "分鐘")) : ""; }
+    if(prev.kind === "dep" && next.kind === "dep"){ var e = v("teamGapDepDep", 50); return diff < e ? "少於" + e + "分鐘" : ""; }
+    return "";
+  }
+  function teamGapThresholdSig(){
+    var g = (typeof BS !== "undefined" && BS) ? BS : {};
+    var v = function(k, fb){ return (typeof g[k] === "number" && isFinite(g[k])) ? g[k] : fb; };
+    return [v("teamGapArrEArrEMin",35), v("teamGapArrEArrEMax",50), v("teamGapArrEDep",100),
+            v("teamGapArrAArrE",25), v("teamGapArrADep",80), v("teamGapDepArr",-5), v("teamGapDepDep",50)].join(",");
+  }
+  function teamGapConflicts(){
+    var out = [];
+    if(!DB || !DB.days) return out;
+    var anyTeam = false;
+    Object.keys(WATCH).forEach(function(k){ if(WATCH[k] && WATCH[k].team) anyTeam = true; });
+    if(!anyTeam) return out;
+    var byTeam = {};
+    Object.keys(DB.days).forEach(function(dk){
+      ["arrival", "departure"].forEach(function(typ){
+        ((DB.days[dk] && DB.days[dk][typ]) || []).forEach(function(f){
+          if(!f || f.cancelled) return;
+          f._sdate = dk;
+          var teams = teamList(typ, f);
+          if(!teams.length) return;
+          var abs = flightAbsMs(f, dk);
+          if(abs === null) return;
+          var ed = null;
+          try{ ed = effDate(f); }catch(e){}
+          var it = {
+            key: watchKey(typ, f), typ: typ, f: f, abs: abs,
+            sort: abs - (typ === "departure" ? 50 * 60000 : 0),
+            kind: teamGapKind(typ, f), tm: eff(f), mark: teamGapMark(typ, f),
+            date: ed || dk
+          };
+          var seenT = {};
+          teams.forEach(function(t){
+            if(seenT[t]) return; seenT[t] = 1;
+            (byTeam[t] = byTeam[t] || []).push(it);
+          });
+        });
+      });
+    });
+    Object.keys(byTeam).sort().forEach(function(team){
+      var list = byTeam[team].slice().sort(function(a, b){
+        return (a.sort - b.sort) || (a.abs - b.abs) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+      });
+      for(var i = 1; i < list.length; i++){
+        var prev = list[i - 1], next = list[i];
+        if(prev.key === next.key) continue;
+        var diff = Math.round((next.abs - prev.abs) / 60000);
+        var reason = teamGapReason(prev, next, diff);
+        if(!reason) continue;
+        out.push({
+          team: team, prev: prev, next: next, diff: diff, reason: reason,
+          sig: team + "|" + prev.key + "|" + prev.kind + prev.tm + "|" + next.key + "|" + next.kind + next.tm + "|" + diff + "|" + teamGapThresholdSig() /* 簽名含門檻：改門檻後現有衝突按新門檻重新提示一次 */
+        });
+      }
+    });
+    return out;
+  }
+  function teamGapLoadSeen(){
+    try{
+      var o = JSON.parse(localStorage.getItem(TEAM_GAP_KEY));
+      if(o && Array.isArray(o.sigs)) return o.sigs;
+    }catch(e){}
+    return null; /* 未建立基準（v2 首次）：現有衝突照彈一次，之後靠簽名去重 */
+  }
+  function teamGapSaveSeen(sigs, prev){
+    var next = sigs.slice(-2000); /* 上限要大過可能衝突數，唔係截走嘅簽名下一輪當未見過重複彈 */
+    if(prev && prev.length === next.length && prev.every(function(s, i){ return s === next[i]; })) return;
+    try{ localStorage.setItem(TEAM_GAP_KEY, JSON.stringify({sigs: next})); }catch(e){}
+  }
+  function teamGapLine(c){
+    var today = (DB && DB.dates) ? DB.dates[1] : "";
+    function fmt(it){
+      var dtag = (it.date && today && it.date !== today) ? "（" + md(it.date) + "）" : "";
+      return "<b>" + esc(opId(it.f)) + "</b> " + (it.typ === "arrival" ? "↓" : "↑") +
+             " " + esc(it.tm) + it.mark + dtag;
+    }
+    var gap = c.diff < 0 ? ("↓早" + (-c.diff) + "分鐘") : ("相差" + c.diff + "分鐘");
+    return "<div><b>" + esc(c.team) + "</b>：" + fmt(c.prev) + " → " + fmt(c.next) +
+           "，" + gap + "（" + esc(c.reason) + "）</div>";
+  }
+  /* forceTeams（可選）：保存組數嗰陣傳入涉及組別，嗰啲組嘅衝突即彈（唔理去重）；
+     冇傳＝數據更新後全檢，淨彈簽名未見過嘅（時間／狀態變咗簽名就變）。
+     唔 render、唔郁詳情／編輯狀態，淨係經現有提醒隊列彈 banner。 */
+  function checkTeamGaps(forceTeams, undo){
+    if(!TEAM_ON) return; /* 淨 T1M，主頁零變動 */
+    try{
+      if(!DB || !DB.days) return;
+      var conflicts = teamGapConflicts();
+      var seen = teamGapLoadSeen();
+      var toShow = [];
+      if(forceTeams && forceTeams.length){
+        toShow = conflicts.filter(function(c){ return forceTeams.indexOf(c.team) !== -1; });
+        if(seen === null){
+          teamGapSaveSeen(conflicts.map(function(c){ return c.sig; }));
+        }else{
+          var kept = seen.filter(function(s){
+            var t = String(s).split("|")[0];
+            return forceTeams.indexOf(t) === -1;
+          });
+          conflicts.forEach(function(c){
+            if(forceTeams.indexOf(c.team) !== -1) kept.push(c.sig);
+          });
+          teamGapSaveSeen(kept, seen);
+        }
+      }else{
+        /* 首次全檢（seen 未建立）：現有衝突照彈一次——組數係用戶自己派嘅，
+           唔彈就會好似 A10 CX434／CX994 咁以為提示壞咗；彈完記低簽名去重。 */
+        toShow = (seen === null) ? conflicts.slice()
+                 : conflicts.filter(function(c){ return seen.indexOf(c.sig) === -1; });
+        teamGapSaveSeen(conflicts.map(function(c){ return c.sig; }), seen);
+      }
+      if(toShow.length && typeof queueAlert === "function"){
+        queueAlert("⚠️ 組數時間提示", toShow.map(teamGapLine).join(""), (forceTeams && undo) ? undo : null);
+        if(typeof flushAlerts === "function") flushAlerts();
+      }
+    }catch(e){ try{ console.error("checkTeamGaps failed", e); }catch(_){} /* 唔再全靜默：上次未定義變數就係咁令全部提示無聲失效 */ }
+  }
+  /* 取消撤銷組數後：現有衝突當基準，唔即刻再彈返出嚟 */
+  function teamGapResetBaseline(){
+    try{ teamGapSaveSeen(teamGapConflicts().map(function(c){ return c.sig; })); }catch(e){}
   }
   /* 已讀確認（T1M 專用，2026-12-08，跟後備站；主頁唔用呢幾個函數，主頁紅色邏輯照舊 inline）。
      T1M 冇到港時間紅（主 repo 冇 ARR_TIME_RED_MIN），所以 changeRed.time 淨係離港先計。 */
@@ -433,7 +657,8 @@ function fetchDataJson(){
   loadAirlineLists();
   /* 統一設定（2026-12-20 管理空間）：管理頁／管理空間改，呢度開頁讀；
      讀唔到用下面舊寫死預設，絕不白屏。 */
-  var BS = { remindArrMin: 10, remindDepMin: 60, anomalyArrMin: 120, anomalyDepMin: 15, ackReredMin: 15 };
+  var BS = { remindArrMin: 10, remindDepMin: 60, anomalyArrMin: 120, anomalyDepMin: 15, ackReredMin: 15,
+    teamGapArrEArrEMin: 35, teamGapArrEArrEMax: 50, teamGapArrEDep: 100, teamGapArrAArrE: 25, teamGapArrADep: 80, teamGapDepArr: -5, teamGapDepDep: 50 }; /* teamGap*：組數提示門檻，管理頁可調（淨 T1M 用） */
   var BOARD_SETTINGS_URL = "https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json";
   function loadBoardSettings(){
     try{
@@ -442,9 +667,13 @@ function fetchDataJson(){
       }).then(function(st){
         if(!st) return;
         var changed = false;
+        var _gapBefore = (typeof teamGapThresholdSig === "function") ? teamGapThresholdSig() : "";
         function num(k, lo, hi){ if(typeof st[k] === "number" && st[k] >= lo && st[k] <= hi && st[k] !== BS[k]){ BS[k] = st[k]; changed = true; } }
         num("remindArrMin", 1, 180); num("remindDepMin", 1, 360);
         num("anomalyArrMin", 5, 720); num("anomalyDepMin", 5, 720); num("ackReredMin", 1, 180);
+        num("teamGapArrEArrEMin", 0, 720); num("teamGapArrEArrEMax", 0, 720); num("teamGapArrEDep", 0, 720);
+        num("teamGapArrAArrE", 0, 720); num("teamGapArrADep", 0, 720); num("teamGapDepArr", -720, 720); num("teamGapDepDep", 0, 720);
+        if(BS.teamGapArrEArrEMax < BS.teamGapArrEArrEMin) BS.teamGapArrEArrEMax = BS.teamGapArrEArrEMin;
         
         /* 公告橫額（2026-12-20 用戶要求跟雷暴警告 banner 顯示）：同警告一樣紅底、✕ 收起；
            收起記低公告內容，公告改字先再出（跟警告 sig 邏輯）。 */
@@ -491,6 +720,7 @@ function fetchDataJson(){
           }
         }catch(e){}
         if(changed && typeof DB !== "undefined" && DB){ try{ if(typeof renderIfIdle === "function") renderIfIdle(); else if(typeof render === "function" && !detailKey) render(); }catch(e){} }
+        try{ if(TEAM_ON && _gapBefore && typeof teamGapThresholdSig === "function" && teamGapThresholdSig() !== _gapBefore && typeof DB !== "undefined" && DB && typeof checkTeamGaps === "function") checkTeamGaps(); }catch(e){}
       }).catch(function(){});
     }catch(e){}
   }
@@ -500,6 +730,14 @@ function fetchDataJson(){
     }, true);
   }catch(e){}
   loadBoardSettings();
+  /* 切回前景重讀設定（淨 T1M，2026-12-23 跟後備站）：改完組數門檻切返嚟即生效；10 秒節流，失敗唔計 */
+  if(TEAM_ON){
+    var _bsLastLoad = 0, _bsOrig = loadBoardSettings;
+    loadBoardSettings = function(){ var n = Date.now(); if(n - _bsLastLoad < 10000) return; _bsLastLoad = n; _bsOrig(); };
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) loadBoardSettings(); });
+    window.addEventListener("focus", loadBoardSettings);
+    window.addEventListener("pageshow", loadBoardSettings);
+  }
 
   var LCC_HIDE = ["UO","Z2","QZ","AK","FD"];
   function isHasFlight(f){

@@ -401,21 +401,75 @@
       var tc = $("teamChips"); if(tc) tc.style.display = "block";
     }
   });
-  /* 點開詳情後將該航班捲到標題欄下面第一行，避免鍵盤擋住詳情板（淨 T1M，跟後備站） */
-  function scrollDetailToTop(){
-    if(!TEAM_ON) return;
+  /* 點開詳情原地展開（2026-12-23 用戶定案，取代捲到標題欄下第一行）：
+     詳情完整喺可視區內就唔捲；俾畫面底／鍵盤遮住先捲最少距離露返出嚟，
+     捲到盡都唔夠位（詳情高過可視區）就將航班行對齊標題欄底。 */
+  function ensureDetailVisible(){
+    if(!TEAM_ON) return; /* 淨 T1M，主頁零變動 */
     requestAnimationFrame(function(){
       var d = document.querySelector("#rows tr.drow");
       if(!d) return;
       var row = d.previousElementSibling;
       if(!row) return;
-      var sb = document.querySelector(".stickybar");
+      var vv = window.visualViewport;
+      /* getBoundingClientRect 係相對 visual viewport，唔好混 vv.offsetTop（layout 座標），
+         混咗鍵盤彈出嗰陣會誤判行被遮、反方向捲，跳上跳落（2026-12-23） */
+      var visTop = 0;
+      var visBottom = vv ? vv.height : window.innerHeight;
       var th = document.querySelector("thead");
-      var offset = (sb ? sb.getBoundingClientRect().bottom : 0) + (th ? th.offsetHeight : 0);
-      var top = window.scrollY + row.getBoundingClientRect().top - offset;
-      if(top > window.scrollY + 4) window.scrollTo({top: top, behavior: "smooth"});
+      var sb = document.querySelector(".stickybar");
+      var obscuredTop = Math.max(visTop, th ? th.getBoundingClientRect().bottom : (sb ? sb.getBoundingClientRect().bottom : visTop));
+      var rowRect = row.getBoundingClientRect();
+      var dRect = d.getBoundingClientRect();
+      /* 展開動畫未完嗰陣 drow 未到最終高度，用卡片 scrollHeight＋td 上下 padding 預計底邊 */
+      var dd = d.querySelector(".ddetail");
+      var finalH = dd ? dd.scrollHeight + 18 : d.offsetHeight; /* td 上下 padding 8+8＋卡邊框 2 */
+      var predBottom = dRect.bottom + Math.max(0, finalH - d.offsetHeight);
+      var delta = 0;
+      if(rowRect.top < obscuredTop - 1){
+        delta = rowRect.top - obscuredTop; /* 行俾標題欄遮住，捲返上去露出行 */
+      }else if(predBottom > visBottom - 8){
+        delta = Math.min(predBottom - (visBottom - 8), rowRect.top - obscuredTop);
+      }
+      if(Math.abs(delta) > 4) window.scrollTo({top: Math.max(0, window.scrollY + delta), behavior: "smooth"});
     });
   }
+  /* 詳情輸入框聚焦彈鍵盤後，若詳情俾鍵盤遮住先捲（等鍵盤動畫完先量，
+     iOS 自己已平移露到就唔再捲，避免雙重捲動） */
+  /* 聚焦詳情輸入框：iOS 有時唔即刻平移，要打字先彈上嚟，下半屏輸入框俾鍵盤遮住（2026-12-23）。
+     鍵盤彈出（visualViewport 縮細）嗰陣量輸入框實際位置：俾遮先一次過捲最少距離露出，
+     iOS 已平移露到就唔捲，唔雙重捲動、唔跳上跳落。 */
+  (function(){
+    var target = null, timers = [];
+    function reveal(){
+      if(!target || document.activeElement !== target) return;
+      var vv = window.visualViewport;
+      var visBottom = vv ? vv.height : window.innerHeight;
+      var r = target.getBoundingClientRect();
+      var margin = 24;
+      if(r.bottom > visBottom - margin){
+        window.scrollTo(0, Math.max(0, window.scrollY + (r.bottom - (visBottom - margin))));
+      }
+    }
+    function cleanup(){
+      timers.forEach(clearTimeout); timers = [];
+      if(window.visualViewport) visualViewport.removeEventListener("resize", reveal);
+      target = null;
+    }
+    document.addEventListener("focusin", function(e){
+      if(!TEAM_ON) return;
+      var id = e.target && e.target.id;
+      if(id !== "noteInput" && id !== "teamInput" && id !== "teamListInput") return;
+      cleanup();
+      target = e.target;
+      try{ window.scrollTo(0, window.scrollY); }catch(err){}
+      if(window.visualViewport) visualViewport.addEventListener("resize", reveal);
+      [300, 550].forEach(function(ms){ timers.push(setTimeout(reveal, ms)); });
+    });
+    document.addEventListener("focusout", function(e){
+      if(e.target === target) cleanup();
+    });
+  })();
   /* 詳情檢視收起動畫（2026-12-13 用戶要求統一）：同編輯器 commitNote 收起一樣，
      260ms 收起先 render；期間開新詳情就唔好俾延遲 render 抹走（renderIfIdle 擋）。 */
   function closeDetailAnimated(){
@@ -427,7 +481,7 @@
       void dd.offsetHeight;
       drow.classList.add("closing");
       dd.style.maxHeight = "0px";
-      setTimeout(function(){ renderIfIdle(); }, 260);
+      setTimeout(function(){ renderIfIdle(); }, TEAM_ON ? 300 : 260);
     } else render();
   }
   var _rows = $("rows");
@@ -493,7 +547,7 @@
         if(keepTeam !== null && $("teamInput")) $("teamInput").value = keepTeam;
         var tc = $("teamChips"); if(tc) tc.style.display = "block";
       }
-      else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; noteEditingKey = ek; noteFocus = false; render(); scrollDetailToTop(); }
+      else if(act === "note-edit" && it2){ var ek = itemKey(it2); if(!WATCH[ek]) WATCH[ek] = {}; detailKey = ek; if(TEAM_ON) detailAnimKey = ek; noteEditingKey = ek; noteFocus = false; render(); ensureDetailVisible(); }
       else if(act === "note-cancel" && it2){ deleteNote(it2.typ, it2.f); }
       else if(act === "copy-flight" && it2){ copyFlight(it2.typ, it2.f); }
       else if(act === "ack-change" && it2){ if(typeof ackChange === "function") ackChange(it2.typ, it2.f); render(); }
@@ -588,7 +642,7 @@
         }
         expanded = false;
         /* key 用原定日期（pDay），同 getLists 掃嗰陣記低嘅 _sdate 一致 */
-        detailKey = pDay + "|" + pTyp + "|" + opId(pr.f);
+        detailKey = pDay + "|" + pTyp + "|" + opId(pr.f); if(TEAM_ON) detailAnimKey = detailKey;
         noteEditingKey = null;
         render();
         /* 跳去配對航班嗰行（置中，避開 sticky header） */
@@ -630,14 +684,15 @@
         var kk = noteOpenKey; noteOpenKey = null;
         if(!kk || noteEditingKey) return;
         if(!WATCH[kk]) WATCH[kk] = {};
-        detailKey = kk; noteEditingKey = kk; noteFocus = false;
-        render(); scrollDetailToTop();
-      }, 300);
+        detailKey = kk; if(TEAM_ON) detailAnimKey = kk; noteEditingKey = kk; noteFocus = false;
+        render(); ensureDetailVisible();
+      }, TEAM_ON ? 200 : 300); /* T1M 單擊等待 200ms 跟後備站，主頁維持 300ms */
       return;
     }
     if(window.__T1M_NO_WATCH && detailKey === k){ closeDetailAnimated(); return; }
     detailKey = (detailKey === k) ? null : k;
-    render(); scrollDetailToTop();
+    if(TEAM_ON && detailKey) detailAnimKey = detailKey;
+    render(); ensureDetailVisible();
   });
 
   /* Web Push 訂閱 */
@@ -972,10 +1027,10 @@
             if(watchCount() || flightWatchCount()){
               checkBayWatch(); checkFlightWatch();
             }
-            if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
+            if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); if(typeof checkTeamGaps==='function') checkTeamGaps();
             flushAlerts();
           }else{
-            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); if(typeof checkTeamGaps==='function') checkTeamGaps(); flushAlerts();
             /* 2026-12-07：手動更新後重畫個表——之前淨換 DB 唔畫，個表仲係舊數據（CX654／CX589 E 變唔到 L，撳第二下先變）；
                跟返 checkFlightUpdate 嗰套 guard：開緊詳情／打緊備註／搜尋緊／overlay 開緊嗰陣唔畫，唔打斷用戶；
                畫完留返原位，唔跳返時間線 */
@@ -1011,7 +1066,7 @@
     while(tapTimes.length && now - tapTimes[0] > 800) tapTimes.shift();
     var tc = e.changedTouches && e.changedTouches[0];
     var x = tc ? tc.clientX : -9999, y = tc ? tc.clientY : -9999;
-    var isDbl = (tapTimes.length === 2) && (now - lastTapT < 300) &&
+    var isDbl = (tapTimes.length === 2) && (now - lastTapT < (TEAM_ON ? 200 : 300)) &&
                 ((x-lastTapX)*(x-lastTapX) + (y-lastTapY)*(y-lastTapY) < 1600);
     lastTapT = now; lastTapX = x; lastTapY = y;
     if(isDbl){
@@ -1192,7 +1247,7 @@
       scrollToEightAbove();
       /* 還原提醒：同上次見過嘅比較，有新航班入 bay 就彈 banner */
       if(watchCount() || flightWatchCount()){
-        checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts();
+        checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); if(typeof checkTeamGaps==='function') checkTeamGaps();
       }
       flushAlerts();
     })
@@ -1298,7 +1353,7 @@
               render();
               if(typeof scrollToEightAbove === "function") scrollToEightAbove();
             }
-            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
+            checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); if(typeof checkTeamGaps==='function') checkTeamGaps(); flushAlerts();
           }
         })
         .catch(function(){});
@@ -1325,7 +1380,7 @@
             render();
             if(keepEx){ expanded = true; render(); }
           }
-          checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); flushAlerts();
+          checkBayWatch(); checkFlightWatch(); if(typeof checkT1MChangeAlerts==='function') checkT1MChangeAlerts(); if(typeof checkTeamGaps==='function') checkTeamGaps(); flushAlerts();
           /* 2026-12-05：T1M 更新嗰陣留喺原位，唔拉返時間線（後備站同步）；主頁維持原樣 */
           if(!_busy){
             if(window.__T1M_NO_WATCH){ if(sy) window.scrollTo(0, sy); }

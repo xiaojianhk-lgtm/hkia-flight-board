@@ -381,15 +381,97 @@
       else localStorage.removeItem(ALERT_KEY);
     }catch(e){}
   }
-  function queueAlert(title, html){
+  /* 通知記錄（2026-12-21）：所有頁內通知經 queueAlert 入隊嗰陣一併記錄，
+     存 localStorage 俾鈴鐺清單翻看；組數提示、變動（開關開時改 bay／延誤）、
+     關注航班改 bay／時間、到港起飛提醒全部涵蓋。清除只清記錄，
+     未確認 banner 照舊。最多留 100 條。 */
+  var NOTIF_KEY = "hkia-t1m-notif-history-v1";
+  function dedupeNotifHistory(arr){
+    var seen = {}, out = [];
+    arr.forEach(function(a){
+      var k = a.ts + "\n" + a.title + "\n" + a.html;
+      if(seen[k]) return;
+      seen[k] = 1; out.push(a);
+    });
+    return out;
+  }
+  function loadNotifHistory(){
+    try{
+      var raw = localStorage.getItem(NOTIF_KEY);
+      if(raw === null){
+        /* 首次：未確認嘅現有提醒先入記錄，唔好一開清單係空 */
+        var seed = dedupeNotifHistory(loadPendingAlerts().map(function(a){ return {title:a.title, html:a.html, ts:a.ts}; }));
+        if(seed.length) localStorage.setItem(NOTIF_KEY, JSON.stringify(seed));
+        return seed;
+      }
+      var arr = JSON.parse(raw || "[]");
+      if(!Array.isArray(arr)) return [];
+      arr = dedupeNotifHistory(arr.filter(function(a){ return a && typeof a.title === "string" && typeof a.html === "string" && typeof a.ts === "number"; }));
+      return arr;
+    }catch(e){ return []; }
+  }
+  function recordNotif(title, html, ts){
+    try{
+      var when = ts || Date.now();
+      var arr = loadNotifHistory();
+      /* 首次種入未確認提醒時，剛入隊嗰條已喺 pending 入面，
+         種入後再 push 會重複；同標題＋內容＋時間已存在就唔再寫。 */
+      var exists = arr.some(function(a){ return a.title === title && a.html === html && a.ts === when; });
+      if(!exists) arr.push({title:title, html:html, ts:when});
+      localStorage.setItem(NOTIF_KEY, JSON.stringify(dedupeNotifHistory(arr).slice(-100)));
+    }catch(e){}
+  }
+  function renderNotifHistory(){
+    var list = $("nhList"); if(!list) return;
+    var arr = loadNotifHistory().slice().reverse();
+    if(!arr.length){ list.innerHTML = "<div class='nh-empty'>暫無通知記錄</div>"; return; }
+    var today = new Date(); today.setHours(0,0,0,0);
+    list.innerHTML = arr.map(function(a){
+      var d = new Date(a.ts);
+      var hm = ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2);
+      if(d < today) hm = (d.getMonth()+1) + "/" + d.getDate() + " " + hm;
+      return "<div class='nh-item'><div class='nh-head'><span>"+a.title+"</span><span class='nh-time'>"+hm+"</span></div>"+a.html+"</div>";
+    }).join("");
+  }
+  function closeNotifHistory(){
+    var p = $("notifhist"); if(p) p.hidden = true;
+    var b = $("bellBtn"); if(b) b.classList.remove("on");
+  }
+  var bellBtn = T1M_LOCAL_WATCH ? $("bellBtn") : null; /* 鈴鐺淨 T1M，主頁冇此掣 */
+  if(bellBtn) bellBtn.addEventListener("click", function(){
+    var p = $("notifhist"); if(!p) return;
+    if(p.hidden){ renderNotifHistory(); p.hidden = false; bellBtn.classList.add("on"); }
+    else closeNotifHistory();
+  });
+  var nhClose = $("nhClose");
+  if(nhClose) nhClose.addEventListener("click", closeNotifHistory);
+  var nhClear = $("nhClear");
+  if(nhClear) nhClear.addEventListener("click", function(){
+    try{ localStorage.setItem(NOTIF_KEY, "[]"); }catch(e){}
+    renderNotifHistory();
+    if(typeof showToast === "function") showToast("已清除通知記錄");
+  });
+  document.addEventListener("click", function(e){
+    var p = $("notifhist");
+    if(!p || p.hidden) return;
+    if(e.target && e.target.closest && (e.target.closest("#notifhist") || e.target.closest("#bellBtn"))) return;
+    closeNotifHistory();
+  });
+  function queueAlert(title, html, undo){
     if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
     var arr = loadPendingAlerts();
     for(var i = 0; i < arr.length; i++){
-      if(arr[i].title === title && arr[i].html === html) return; /* 同一提醒未確認唔重複入隊 */
+      if(arr[i].title === title && arr[i].html === html){
+        if(undo && T1M_LOCAL_WATCH){ arr[i].undo = undo; savePendingAlerts(arr); pendingAlerts = arr; }
+        return; /* 同一提醒未確認唔重複入隊 */
+      }
     }
-    arr.push({title:title, html:html, ts:Date.now()});
+    var item = {title:title, html:html, ts:Date.now()};
+    if(undo && T1M_LOCAL_WATCH) item.undo = undo; /* 組數提示取消＝撤銷今次組數 */
+    arr.push(item);
     savePendingAlerts(arr);
     pendingAlerts = arr;
+    if(T1M_LOCAL_WATCH) recordNotif(title, html, item.ts); /* 鈴鐺記錄淨 T1M */
   }
   function flushAlerts(){
     if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;
@@ -401,6 +483,13 @@
     }).join("");
     document.querySelector("#watchalert .wa-title").innerHTML = "🔔 提醒";
     $("waList").innerHTML = html;
+    if(T1M_LOCAL_WATCH){
+      var isGap = arr.some(function(a){ return a.title.indexOf("組數時間提示") !== -1; });
+      var hasUndo = arr.some(function(a){ return a.undo && a.undo.key; });
+      var okBtn = $("waOk"), cancelBtn = $("waCancel");
+      if(okBtn) okBtn.textContent = isGap ? "確定" : "知道了";
+      if(cancelBtn) cancelBtn.hidden = !hasUndo;
+    }
     $("watchalert").hidden = false;
   }
   function bayAlert(list){
@@ -459,10 +548,39 @@
     Object.keys(_t1mSeen).forEach(function(k){ if(k.slice(0,10) < today) delete _t1mSeen[k]; });
     try{ localStorage.setItem("hkia-t1m-hasseen-v1", JSON.stringify(_t1mSeen)); }catch(e){}
   }
+  function clearGapAlertsOnly(){
+    var arr = loadPendingAlerts();
+    var rest = arr.filter(function(a){ return a.title.indexOf("組數時間提示") === -1; });
+    if(rest.length === arr.length){ pendingAlerts = []; savePendingAlerts([]); $("watchalert").hidden = true; return; }
+    pendingAlerts = rest; savePendingAlerts(rest);
+    if(rest.length) flushAlerts(); else $("watchalert").hidden = true;
+  }
   var waOk = $("waOk");
   if(waOk) waOk.addEventListener("click", function(){
+    if(T1M_LOCAL_WATCH){ clearGapAlertsOnly(); return; } /* 確定淨清組數提示，唔清其他未確認提醒 */
     $("watchalert").hidden = true;
-    if(!window.__T1M_NO_WATCH || T1M_LOCAL_WATCH){ pendingAlerts = []; savePendingAlerts([]); }
+    if(!window.__T1M_NO_WATCH){ pendingAlerts = []; savePendingAlerts([]); }
+  });
+  var waCancel = T1M_LOCAL_WATCH ? $("waCancel") : null;
+  if(waCancel) waCancel.addEventListener("click", function(){
+    var arr = loadPendingAlerts(), changed = false;
+    arr.forEach(function(a){
+      if(!a.undo || !a.undo.key) return;
+      var k = a.undo.key;
+      var curTeam = (WATCH[k] && WATCH[k].team) || "";
+      if(curTeam !== (a.undo.newTeam || "")) return; /* 之後改過就唔覆寫 */
+      WATCH[k] = WATCH[k] || {};
+      if(a.undo.oldTeam) WATCH[k].team = a.undo.oldTeam; else delete WATCH[k].team;
+      if(!WATCH[k].note && !WATCH[k].stand && !WATCH[k].team && !WATCH[k].insp && !WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k];
+      changed = true;
+    });
+    clearGapAlertsOnly();
+    if(changed){
+      saveWatch();
+      if(typeof teamGapResetBaseline === "function") teamGapResetBaseline();
+      render();
+      if(typeof showToast === "function") showToast("已撤銷今次組數");
+    }
   });
   document.addEventListener("click", function(e){
     /* 撳其他地方取消高亮（pill 已刪，data-unwatch／data-gotoflight 冇元素再產生，Batch5 清走） */

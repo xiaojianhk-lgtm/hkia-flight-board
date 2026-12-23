@@ -88,6 +88,7 @@ try{
     --stD3:#66bb6a; --stD2:#2e7d32; --stW1:#ec407a; --stS1:#26c6da; --stN1:#7e57c2;
     --tab-on-fg:#0a0a0a; --overlay-bg:rgba(0,0,0,.72);
     --header-bg:rgba(31,31,31,.96);
+    --sel-shadow:0 1px 4px rgba(0,0,0,.45);
   }
   [data-theme="light"]{
     --bg:#ffffff; --bg2:#f5f5f5; --card:#ffffff; --line:#ddd;
@@ -97,11 +98,12 @@ try{
     --row-line:#eee;
     --badge-bg:#fff8e1; --badge-fg:#8a6100; --badge-bd:#e6c34a;
     --red:#d32f2f; --blue:#0288d1;
-    --cxgreen:#006b6e;
+    --cxgreen:#1a7a5c; /* 國泰綠跟後備站（離港編號＋同組最後一班膠囊） */
     --stN:#e65100; --stW:#8e24aa;
     --stD3:#43a047; --stD2:#1b5e20; --stW1:#d81b60; --stS1:#00acc1; --stN1:#5e35b1;
     --tab-on-fg:#ffffff; --overlay-bg:rgba(20,30,40,.45);
     --header-bg:rgba(255,255,255,.96);
+    --sel-shadow:0 1px 3px rgba(0,0,0,.16);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   button{transition:transform .12s ease;}
@@ -164,7 +166,7 @@ try{
     width:38px; height:38px; border-radius:50%; flex:0 0 auto;
     border:1px solid var(--line); background:var(--card); color:var(--text);
     display:flex; align-items:center; justify-content:center; cursor:pointer;
-  }
+   box-shadow:var(--sel-shadow);}
   .tsbtn:active{transform:scale(.92);}
   .tsbtn svg{width:19px; height:19px;}
   /* .ts 行重新設計：左邊兩組疊埋（時間組＋天氣班數組），右邊三個掣唔郁 */
@@ -206,7 +208,7 @@ try{
     display:flex; flex-direction:column; align-items:center; justify-content:center;
   }
   .dates button small{font-size:10px; opacity:.8;}
-  .dates button.on{color:var(--accent2); font-weight:700; background:var(--card); box-shadow:0 1px 4px rgba(0,0,0,.35);}
+  .dates button.on{color:var(--accent2); font-weight:700; background:var(--card); box-shadow:var(--sel-shadow);}
   .countrow{display:flex; align-items:stretch; gap:8px; padding:0; margin:8px 0 0; box-sizing:border-box; height:36px;}
   .tglgroup{display:flex; gap:8px; flex:2.35;}
   .tglchip{flex:1; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--muted); border:1.5px solid var(--line); border-radius:10px; background:transparent; cursor:pointer; white-space:nowrap; padding:9px 2px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;}
@@ -233,55 +235,73 @@ try{
   }
   .wa-title{font-size:16px; font-weight:700; color:var(--accent); margin-bottom:8px;}
   .wa-list{font-size:14px; line-height:1.9; margin-bottom:12px;}
+  .wa-btns{display:flex; gap:8px;}
   .wa-ok{
     background:var(--accent); color:#fff; border:none; border-radius:20px;
-    padding:8px 24px; font-size:14px; cursor:pointer; width:100%;
+    padding:10px 24px; font-size:15px; font-weight:600; cursor:pointer; flex:1;
   }
-  .swrap{position:relative;}
+  .wa-cancel{
+    background:transparent; color:var(--text); border:1px solid var(--line); border-radius:20px;
+    padding:10px 24px; font-size:15px; cursor:pointer; flex:1;
+  }
+  .wa-cancel[hidden]{display:none;}
+  /* 搜尋外槽同鈴鐺／變動／星掣同款（39px、--bg2、1px邊、12px圓角、3px內距），內層灰底31px */
+  .swrap{position:relative; height:39px; box-sizing:border-box; background:var(--bg2); border:1px solid var(--line); border-radius:12px; padding:3px;}
   .swrap input{
-    width:100%; height:40px; box-sizing:border-box; background:var(--input-bg); border:1px solid var(--line); border-radius:8px;
-    color:var(--text); font-size:16px; padding:0 160px 0 12px; outline:none;
+    width:100%; background:rgba(128,128,128,.12); border:0; border-radius:9px;
+    color:var(--text); font-size:16px; padding:4px 160px 4px 33px; height:100%; box-sizing:border-box; outline:none;
+    -webkit-appearance:none; appearance:none; margin:0;
   }
+  .qicon{position:absolute; left:13px; top:50%; transform:translateY(-50%); width:18px; height:18px; line-height:0; pointer-events:none; color:var(--accent2);}
 
   .swrap input::placeholder{color:var(--placeholder); font-size:15px;}
   .swrap input::-webkit-search-cancel-button{-webkit-appearance:none; appearance:none;}
   .qclear{
-    display:none; position:absolute; right:4px; top:50%; transform:translateY(-50%);
-    width:32px; height:32px; border:0; background:transparent; color:var(--dim);
+    display:none; position:absolute; right:7px; top:50%; transform:translateY(-50%);
+    width:32px; height:28px; border:0; background:transparent; color:var(--dim);
     font-size:18px; line-height:1; padding:0; cursor:pointer;
   }
   .swrap.hasq .qclear{display:block;}
   /* 搜尋框班數（2026-11-23）：獨立元素，細字 11px，打字嗰陣都唔隱藏；有字嗰陣讓位俾清除掣 */
-  #qcounts{position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--muted); white-space:nowrap; pointer-events:none;}
-  .swrap.hasq #qcounts{right:42px;}
+  #qcounts{position:absolute; right:13px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--muted); white-space:nowrap; pointer-events:none;}
+  .swrap.hasq #qcounts{right:45px;}
   /* 星掣（2026-11-21）：搜尋列右邊，撳一下淨顯示關注＋有備註航班；2026-11-21 晚：高度跟返搜尋欄（stretch） */
   .searchrow-top{display:flex; gap:8px; align-items:stretch;}
   .searchrow-top .swrap{flex:1; min-width:0;}
   .starbtn{
-    position:relative; flex-shrink:0; width:44px; height:auto; border-radius:10px;
-    border:1.5px solid var(--line); background:transparent; cursor:pointer; padding:0;
-    display:flex; align-items:center; justify-content:center;
-    -webkit-tap-highlight-color:transparent;
-  } /* 2026-11-21 晚：底色跟搜尋欄一樣透明（之前係 var(--card) 實色） */
-  /* 變動掣（2026-12-08，T1M 跟後備站）：星掣前面，紅色 ! 號 */
-  .chgbtn{
-    position:relative; flex-shrink:0; width:44px; height:auto; border-radius:10px;
-    border:1.5px solid var(--line); background:transparent; cursor:pointer; padding:0;
+    position:relative; flex-shrink:0; width:44px; height:39px; box-sizing:border-box; border-radius:12px;
+    border:1px solid var(--line); background:var(--bg2); cursor:pointer; padding:3px;
     display:flex; align-items:center; justify-content:center;
     -webkit-tap-highlight-color:transparent;
   }
-  .chgsym{color:var(--muted); font-size:26px; font-weight:700; line-height:1;}
-  .chgbtn.on{border-color:#c00; background:rgba(204,0,0,.08);}
-  .chgbtn.on .chgsym{color:#c00;}
+  .starbtn svg{color:var(--muted); background:rgba(128,128,128,.12); border-radius:9px; width:100%; height:100%; padding:5px; box-sizing:border-box;}
+  .starbtn.on{border-color:var(--line); background:var(--bg2);}
+  .starbtn.on svg{color:#b8860b; fill:#b8860b; background:var(--card); box-shadow:var(--sel-shadow);}
+  /* 變動掣（2026-12-08，T1M 跟後備站）：星掣前面，紅色 ! 號 */
+  .chgbtn{
+    position:relative; flex-shrink:0; width:44px; height:39px; box-sizing:border-box; border-radius:12px;
+    border:1px solid var(--line); background:var(--bg2); cursor:pointer; padding:3px;
+    display:flex; align-items:center; justify-content:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .chgsym{flex:1; display:flex; align-items:center; justify-content:center; height:100%; border-radius:9px; background:rgba(128,128,128,.12); color:var(--muted); font-size:26px; font-weight:700; line-height:1;}
+  .chgbtn.on{border-color:var(--line); background:var(--bg2);}
+  .chgbtn.on .chgsym{color:#c00; background:var(--card); box-shadow:var(--sel-shadow);}
+  .bellbtn.on .chgsym{color:var(--accent2); background:var(--card); box-shadow:var(--sel-shadow);}
+  #notifhist{position:fixed; left:50%; top:12%; transform:translateX(-50%); z-index:210; width:min(92vw,420px);}
+  #notifhist[hidden]{display:none;}
+  .nh-list{max-height:55vh; overflow-y:auto; margin-bottom:12px;}
+  .nh-item{padding:8px 0; border-bottom:1px solid var(--line);}
+  .nh-item:last-child{border-bottom:0;}
+  .nh-head{display:flex; justify-content:space-between; gap:8px; font-weight:700; color:var(--accent); margin-bottom:2px;}
+  .nh-time{font-weight:400; font-size:12px; color:var(--muted); white-space:nowrap;}
+  .nh-empty{color:var(--muted); text-align:center; padding:18px 0;}
   .chgbadge{
     position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:10px;
     background:#c00; color:#fff; font-size:11px; font-weight:700;
     display:flex; align-items:center; justify-content:center; padding:0 5px; box-sizing:border-box;
   }
   .chgbadge[hidden]{display:none;}
-  .starbtn svg{color:var(--muted);}
-  .starbtn.on{border-color:#b8860b; background:rgba(184,134,11,.12);}
-  .starbtn.on svg{color:#b8860b; fill:#b8860b;}
   .starbadge{
     position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:10px;
     background:#b8860b; color:#fff; font-size:11px; font-weight:700;
@@ -342,7 +362,7 @@ try{
   thead th:first-child, tbody td:first-child{border-left:1px solid var(--row-line);}
   thead th:first-child{padding-left:10px;}
   tbody td{padding:8px 4px; white-space:nowrap; border-bottom:1px solid var(--row-line); overflow:hidden; text-overflow:ellipsis;}
-  tbody tr.rw:nth-child(even) td{background:rgba(128,128,128,.07);}
+  tbody tr.rw.alt td{background:rgba(128,128,128,.07);} /* 隔行底色用 render 定嘅 alt，詳情開合唔閃 */
   tbody tr.rw:active td{background:rgba(128,128,128,.14);}
   @media (hover:hover){ tbody tr.rw:hover td{background:rgba(128,128,128,.12);} }
   td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，✓ 唔夠位可以借用 */
@@ -402,11 +422,11 @@ try{
   .nl::after{content:""; flex:510; height:2px; background:var(--accent); opacity:.45;}
   /* 詳情 */
   tr.rw{cursor:pointer; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;}
-  tr.drow td{background:rgba(0,107,110,.07); border-top:2px solid var(--accent2); border-bottom:2px solid var(--accent2); padding:8px 12px; white-space:normal; transition:padding .25s ease, border-width .25s ease;}
-  tr.drow.closing td{padding-top:0; padding-bottom:0; border-top-width:0; border-bottom-width:0;}
-  [data-theme="dark"] tr.drow td{background:rgba(84,193,179,.10);}
-  .ddetail{font-size:12px; color:var(--text); line-height:1.8; transition:max-height .25s ease, opacity .2s ease;}
-  tr.drow.closing .ddetail{opacity:0; overflow:hidden;}
+  tbody tr.drow td{background:transparent; border-top:0; border-left:0; border-right:0; border-bottom:1px solid var(--row-line); padding:8px 4px; white-space:normal; overflow:visible; transition:padding .28s ease;}
+  tbody tr.drow.closing td{padding-top:0; padding-bottom:0;}
+  .ddetail{position:relative; z-index:1; font-size:12px; color:var(--text); line-height:1.8; background:#fff; border:1px solid #d9d9d9; border-radius:14px; padding:14px 12px; box-shadow:0 4px 12px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.06); overflow:hidden; transition:max-height .28s ease, opacity .28s ease, padding .28s ease, border-width .28s ease, box-shadow .28s ease;}
+  [data-theme="dark"] .ddetail{background:#333; border-color:#4d4d4d; box-shadow:0 4px 12px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.22);}
+  tr.drow.closing .ddetail{opacity:0; padding-top:0; padding-bottom:0; border-width:0; box-shadow:none;}
   .ddetail span{color:var(--muted);}
   .adir{display:inline-block; min-width:16px; font-weight:700;}
   /* 表身：航班編號／航點／Bay 統一黑色（離港編號國泰綠）；時間＋標記用深藍色 */
@@ -432,7 +452,7 @@ try{
   .nst{display:inline-block; margin-left:3px; color:#b08d22; vertical-align:-2px;}
   .nst svg{display:block; width:13px; height:13px;}
   .nst.fst{color:#b8860b;}
-  .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%;}
+  .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%; text-align:left;}
   .nbtn{background:var(--input-bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:3px 8px; font-size:12px; font-family:inherit; cursor:pointer; margin-left:4px;}
   .notewrap{display:flex; align-items:center; flex-wrap:wrap; gap:4px;}
   .expandbar{padding:10px; text-align:center;}
@@ -760,10 +780,14 @@ try{(function(){
   <div class="searchrow">
     <div class="searchrow-top">
       <div class="swrap">
-        <input id="q" type="search" placeholder="搜尋航班／泊位／備註" autocomplete="off">
+        <span class="qicon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
+        <input id="q" type="search" aria-label="搜尋航班／泊位／備註" autocomplete="off">
         <span id="qcounts" aria-hidden="true"></span>
         <button id="qclear" class="qclear" aria-label="清除">✕</button>
       </div>
+      <button id="bellBtn" class="chgbtn bellbtn" aria-label="通知記錄">
+        <span class="chgsym"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+      </button>
       <button id="chgBtn" class="chgbtn" aria-label="只顯示有變動的航班">
         <span class="chgsym">!</span>
         <span id="chgBadge" class="chgbadge" hidden>0</span>
@@ -805,7 +829,15 @@ try{(function(){
   <div class="wa-box">
     <div class="wa-title">🔔 提醒</div>
     <div id="waList" class="wa-list"></div>
-    <button id="waOk" class="wa-ok">知道了</button>
+    <div class="wa-btns"><button id="waCancel" class="wa-cancel" hidden>取消</button><button id="waOk" class="wa-ok">知道了</button></div>
+  </div>
+</div>
+
+<div id="notifhist" hidden>
+  <div class="wa-box">
+    <div class="wa-title">🔔 通知記錄</div>
+    <div id="nhList" class="wa-list nh-list"></div>
+    <div class="wa-btns"><button id="nhClear" class="wa-cancel">清除全部</button><button id="nhClose" class="wa-ok">關閉</button></div>
   </div>
 </div>
 
