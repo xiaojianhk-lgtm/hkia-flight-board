@@ -1200,7 +1200,7 @@ function fetchDataJson(){
     var fwOn = !!(typeof flightWatches !== "undefined" && (_fwMi(flightWatches[fwFid]) || _fwMi(flightWatches[fwFid + "|" + typ])));
     var followBtn = "";
     if(!window.__T1M_NO_WATCH || T1M_LOCAL_WATCH){
-      followBtn = "<button class='nbtn' data-act='flight-follow' style='padding:6px 12px;font-size:13px;" + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>";
+      followBtn = "<button class='nbtn' data-act='flight-follow' style='padding:6px " + (T1M_LOCAL_WATCH ? "10px" : "12px") + ";font-size:13px;" + (T1M_LOCAL_WATCH ? "white-space:nowrap;" : "") + (fwOn ? "border-color:var(--accent2);color:var(--accent2);" : "") + "'>" + (fwOn ? "已關注" : "關注") + "</button>";
     }
     /* T1M 有備註詳情檢視都直接出關注掣，唔使入編輯先撳到（2026-12-14 用戶要求） */
     var followBtnSmall = T1M_LOCAL_WATCH
