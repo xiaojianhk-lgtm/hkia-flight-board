@@ -539,7 +539,7 @@
     try{ cfg = JSON.parse(localStorage.getItem("hkia-t1m-chgalert-v1")); }catch(e){}
     if(!cfg || !cfg.on || !DB || !DB.days) return;
     var now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
-    function recent(hm){ var m=/^(\d{2}):(\d{2})$/.exec(hm||""); if(!m) return false; var d=nowMin-(+m[1]*60+ +m[2]); if(d<-720)d+=1440; return d>=0&&d<=7; }
+    function recent(hm){ var m=/^(\d{2}):(\d{2})$/.exec(hm||""); if(!m) return false; var d=nowMin-(+m[1]*60+ +m[2]); if(d<-720)d+=1440; return d>=0&&d<=120; } /* 跟後備站：2 小時內變動開頁補入鈴鐺兼彈橫額（2026-12-24） */
     function mins(hm){ var m=/^(\d{1,2}):(\d{2})$/.exec(hm||""); return m?+m[1]*60+ +m[2]:null; }
     var today = DB.dates && DB.dates[1];
     Object.keys(DB.days).filter(function(dk){ return dk>=today; }).forEach(function(dk){
