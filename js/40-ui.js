@@ -239,7 +239,7 @@
     });
     _longPress(_starBtn, function(){ return !!starOnly; }, function(){
       var clearWatches = function(){ flightWatches = {}; saveFlightWatch(); };
-      /* 批量清除四項（2026-12-24 跟後備站整理）：關注連備註／組數單獨／圈選標記／以上全部。
+      /* 批量清除四項（2026-12-24 跟後備站整理）：關注連備註／組數單獨／劃線標記／以上全部。
          每項只刪自己欄位，其餘（包括已讀 ack）不動；entry 空了才刪。 */
       var pruneWatch = function(k){
         var w = WATCH[k];
@@ -255,8 +255,8 @@
       _choiceOverlay("批量清除", [
         {label:"取消關注及清除備註", danger:true, fn:function(){ clearWatches(); clearField("note"); done("已取消關注及清除備註"); }},
         {label:"清除所有組數", danger:true, fn:function(){ var n = clearField("team"); done(n > 0 ? "已清除 " + n + " 班航班的組數" : "暫時沒有組數"); }},
-        {label:"清除所有圈選標記", danger:true, fn:function(){ var n = clearField("insp"); done(n > 0 ? "已清除 " + n + " 班航班的圈選標記" : "暫時沒有圈選標記"); }},
-        {label:"清除以上全部", danger:true, fn:function(){ clearWatches(); clearField("note"); clearField("team"); clearField("insp"); done("已清除關注、備註、組數及圈選標記"); }}
+        {label:"清除所有劃線標記", danger:true, fn:function(){ var n = clearField("insp"); done(n > 0 ? "已清除 " + n + " 班航班的劃線標記" : "暫時沒有劃線標記"); }},
+        {label:"清除以上全部", danger:true, fn:function(){ clearWatches(); clearField("note"); clearField("team"); clearField("insp"); done("已清除關注、備註、組數及劃線標記"); }}
       ]);
     });
   }
