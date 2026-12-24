@@ -611,10 +611,30 @@ try{(function(){
   else if(/Linux/.test(ua))o='Linux';
   var model='';
   if(o==='Android'){var mm=ua.match(/Android[\s\d.]+;\s*([^;)\)]+)/);if(mm)model=mm[1].trim();}
-  fetch('https://xiaojian-visit-log.xiaojian-hk.workers.dev/log',{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({browser:b,os:o,model:model,page:location.pathname,device:did,source:'t1m'})
-  }).catch(function(){});
+  /* 在線時長：同一 sid 累計前景時間，寫返同一條訪問記錄（唔新增記錄）；
+     切背景／閂頁即報，前景每 5 分鐘 heartbeat，俾檢視頁顯示在線中 */
+  var sid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  var accum=0,visSince=(document.visibilityState==='visible'?Date.now():null);
+  function durSec(){return Math.round((accum+(visSince?Date.now()-visSince:0))/1000);}
+  function report(state){
+    var body=JSON.stringify({browser:b,os:o,model:model,page:location.pathname,device:did,source:'t1m',sid:sid,dur:durSec(),state:state});
+    try{
+      if(state==='off'&&navigator.sendBeacon&&navigator.sendBeacon('https://xiaojian-visit-log.xiaojian-hk.workers.dev/log',new Blob([body],{type:'text/plain'})))return;
+    }catch(e){}
+    fetch('https://xiaojian-visit-log.xiaojian-hk.workers.dev/log',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});
+  }
+  report(visSince?'on':'off');
+  setInterval(function(){if(visSince)report('on');},300000);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden'){
+      if(visSince){accum+=Date.now()-visSince;visSince=null;}
+      report('off');
+    }else if(!visSince){visSince=Date.now();report('on');}
+  });
+  window.addEventListener('pagehide',function(){
+    if(visSince){accum+=Date.now()-visSince;visSince=null;}
+    report('off');
+  });
 })();}catch(e){}
 </script>
 </head>
