@@ -1269,7 +1269,17 @@ function fetchDataJson(){
     if(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)){
       // 改動歷史鏈：離港顯示成條鏈（W40 → S23 → S11）；到港淨舊 → 新（2026-11-29 決定；2026-12-01 曾經試過到港都加鏈，但 A 咗之後紀錄會消失，用戶 2026-12-01 21:21 叫刪返）。
       var bh = (typ === "departure" && f.stand_hist && f.stand_hist.length >= 2) ? f.stand_hist : [f.stand_old, f.stand];
-      h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+bh.map(function(x){ return esc(x); }).join(" → ")+(T1M_AIRLINES && _showStandAt ? " <span style='color:var(--muted);'>("+esc(f.stand_changed_at)+")</span>" : "")+"</div>";
+      /* T1M bay 鏈每段被取代時間（2026-12-24，後備站+T1M，主頁零變動）：
+         stand_hist_at 與 stand_hist 對齊（同長或少一格），舊記錄留空唔估算。 */
+      var _bhHtml = null;
+      if(T1M_AIRLINES && typ === "departure" && Array.isArray(f.stand_hist_at) && f.stand_hist_at.length){
+        var _at = f.stand_hist_at;
+        _bhHtml = bh.map(function(x, i){
+          var t = (_at.length === bh.length) ? _at[i] : _at[i]; /* at[i]＝hist[i] 被取代時間，現行段留空 */
+          return esc(x) + (t ? " <span style='color:var(--muted);'>("+esc(t)+")</span>" : "");
+        }).join(" → ");
+      }
+      h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+(_bhHtml || bh.map(function(x){ return esc(x); }).join(" → "))+(!_bhHtml && T1M_AIRLINES && _showStandAt ? " <span style='color:var(--muted);'>("+esc(f.stand_changed_at)+")</span>" : "")+"</div>";
     }
     /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
     var msD = manualStand(typ, f);
