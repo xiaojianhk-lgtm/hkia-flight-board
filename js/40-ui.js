@@ -569,8 +569,8 @@
         var fwKey = (typeof flightWatches !== "undefined" && _miF(flightWatches[fid]) && fid) || (typeof flightWatches !== "undefined" && _miF(flightWatches[fid + "|" + it2.typ]) && fid + "|" + it2.typ);
         if(fwKey){
           disarmFlightWatch(fwKey);
-          if(T1M_LOCAL_WATCH && noteEditingKey){
-            /* T1M 編輯備註中取消關注：唔 render，免抹走未保存備註；淨更新掣／卡／星 */
+          if(noteEditingKey){
+            /* 編輯備註中取消關注（主頁＋T1M，2026-12-24 同類一致性）：唔 render，免抹走未保存備註；淨更新掣／卡／星即時消失 */
             try{
               actEl.textContent = "關注";
               actEl.style.removeProperty("border-color");

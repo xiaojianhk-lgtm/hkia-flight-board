@@ -1125,9 +1125,11 @@
     if(!entry.silent) pushWatchAdd("flight", fid, effTarget, bay, it.typ, false, newSdate);
     /* M22：arm 成功就呢度 render 一次（40-ui.js 詳情「關注」掣外層唔再 render，免 render 兩次閃爍） */
     /* Batch4 第17項：arm 係異步（先 fetch），完成嗰陣用戶可能打緊另一班備註，唔好 render 抹字 */
-    if(typeof render === "function" && !(typeof noteEditingKey !== "undefined" && noteEditingKey)) render();
-    else if(T1M_LOCAL_WATCH){
-      /* T1M 編輯備註中唔 render，淨即時補關注卡／星掣數字／該行星，免用戶以為冇反應（跟後備站） */
+    /* 2026-12-24 主頁用戶報：詳情開住撳關注變「已關注」但行入面⭐️唔即時出，要撳第二度。
+       根源：編輯備註中跳過 render 免抹字，補畫分支之前淨 T1M 有，主頁冇。
+       改跟後備站：renderIfIdle 俾 guard 擋住（詳情開住／編輯中／搜尋聚焦）就直接補畫
+       該行星＋關注卡＋星掣數字，唔重畫列表、唔抹未保存備註、詳情唔閂。 */
+    if(!(typeof renderIfIdle === "function" && renderIfIdle())){
       try{ if(typeof updateWatchCard === "function") updateWatchCard(); }catch(e){}
       try{ if(typeof updateStarBtn === "function") updateStarBtn(); }catch(e){}
       try{
@@ -1137,7 +1139,7 @@
           if(_li.typ === it.typ && opId(_li.f).toUpperCase() === fid && (!_li.f._sdate || !newSdate || _li.f._sdate === newSdate)){
             var _fidCell = _rows2[_ri].querySelector("td.fid");
             if(_fidCell && !_fidCell.querySelector(".nst")){
-              _fidCell.insertAdjacentHTML("beforeend", " <span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>");
+              _fidCell.insertAdjacentHTML("beforeend", "<span class='nst fst'><svg viewBox='0 0 24 24' fill='currentColor' stroke='currentColor' stroke-width='1' stroke-linejoin='round'><polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/></svg></span>");
             }
             break;
           }
