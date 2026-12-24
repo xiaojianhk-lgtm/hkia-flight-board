@@ -523,7 +523,8 @@ try{
   @media (hover:hover){ tbody tr.rw:hover td{background:rgba(128,128,128,.12);} }
   td.fid{font-weight:600; overflow:visible;} /* 隔籬航班欄永遠係空嘅，★✓ 唔夠位可以借用 */
   .tmark.inspk{color:var(--red); opacity:1; font-size:14px;}
-  .insp-ell{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='5' viewBox='0 0 60 5'%3E%3Cpath d='M1 3.2 C 10 1.4, 20 4.4, 30 2.6 S 50 1.8, 59 3.4' fill='none' stroke='%23d32f2f' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / 60px 5px repeat-x;}
+  .insp-ell{position:relative;}
+  .insp-ell::after{content:""; position:absolute; left:0; right:0; bottom:-3px; height:5px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='5' viewBox='0 0 60 5'%3E%3Cpath d='M1 3.2 C 10 1.4, 20 4.4, 30 2.6 S 50 1.8, 59 3.4' fill='none' stroke='%23d32f2f' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") left top / 60px 5px repeat-x; pointer-events:none;}
   .twrap{position:relative; display:inline-block;}
   .twrap .tmark.inspk.ab{position:absolute; left:100%; top:50%; transform:translateY(-50%); margin-left:2px;}
   /* 同區泊位高亮：實色 pill */
