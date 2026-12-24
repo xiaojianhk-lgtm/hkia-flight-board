@@ -1218,7 +1218,7 @@ function fetchDataJson(){
         if(TEAM_ON){
           h += "<div class='notewrap' style='margin-top:6px;'><span style='white-space:nowrap;flex:0 0 auto;'>組數：</span><input id='teamInput' class='noteinput' maxlength='13' style='flex:0 0 96px;width:96px;text-align:center;' value='"+esc(teamOf(typ,f)).replace(/"/g,"&quot;")+"'>"+(teamOf(typ,f)
              ? "<button class='nbtn' data-act='note-save' style='padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);'>保存</button><button class='nbtn' id='teamClearBtn' data-act='team-clear' style='padding:6px 10px;font-size:13px;white-space:nowrap;'>刪除</button>"
-             : "<span id='teamHint' style='color:var(--muted);font-size:11.5px;white-space:nowrap;'>點按選擇或手動輸入（任意點擊後保存）</span>")+"</div>"+teamChipsHtml();
+             : "<span id='teamHint' style='color:var(--muted);font-size:11.5px;white-space:nowrap;'>點按選擇或手動輸入</span>")+"</div>"+teamChipsHtml();
         }
       }
     }else if(note){
