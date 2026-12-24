@@ -415,7 +415,7 @@ try{
   tr.cancelled td{opacity:.78;}
   .cbadge{
     display:inline-block; font-size:.615em; background:var(--badge-bg); color:var(--badge-fg);
-    border:1px solid var(--badge-bd); border-radius:3px; padding:0 2px; margin-left:2px;
+    border:1px solid var(--badge-bd); border-radius:3px; padding:0 2px; margin-left:0;
     line-height:1.4; 
     vertical-align:1px; font-weight:400;
   }
@@ -455,7 +455,7 @@ try{
   /* 備註高亮 C 方案（2026-11-22，暖金）：底色減淡＋暖金、唔要兩頭金條（太硬）、★ 換成備註圖示 */
   tr.rw.noted td{background:rgba(180,140,40,.10);}
   [data-theme="light"] tr.rw.noted td{background:rgba(180,140,40,.10);}
-  .nst{display:inline-block; margin-left:3px; color:#b08d22; vertical-align:-2px;}
+  .nst{display:inline-block; margin-left:0; /* T1M 試：圖標貼住編號冇空格 */ color:#b08d22; vertical-align:-2px;}
   .nst svg{display:block; width:13px; height:13px;}
   .nst.fst{color:#b8860b;}
   .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%; text-align:left;}
