@@ -551,7 +551,7 @@ try{
   tr.cancelled td{opacity:.5;}
   .cbadge{
     display:inline-block; font-size:.615em; background:var(--badge-bg); color:var(--badge-fg);
-    border:1px solid var(--badge-bd); border-radius:3px; padding:0 2px; margin-left:2px;
+    border:1px solid var(--badge-bd); border-radius:3px; padding:0 2px; margin-left:0;
     line-height:1.4; 
     vertical-align:1px; font-weight:400;
   }
@@ -588,7 +588,7 @@ try{
   [data-theme="light"] tr.rw.noted td{background:rgba(201,162,39,.22);}
   [data-theme="light"] tr.rw.noted td:first-child{box-shadow:inset 3px 0 0 rgba(176,141,34,.95);}
   [data-theme="light"] tr.rw.noted td:last-child{box-shadow:inset -3px 0 0 rgba(176,141,34,.95);}
-  .nst{display:inline-block; margin-left:3px; color:#b08d22; vertical-align:-2px;}
+  .nst{display:inline-block; margin-left:0; /* 圖標貼住編號冇空格（2026-12-24 用戶批准三站一起） */ color:#b08d22; vertical-align:-2px;}
   .nst svg{display:block; width:13px; height:13px;}
   .nst.fst{color:#b8860b;}
   .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%;}
