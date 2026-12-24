@@ -1,6 +1,15 @@
 /* HKIA flight board - 30-watch.js */
   /* ---------- 事件 ---------- */
   var q = $("q");
+  /* 搜尋捲走修復（2026-12-24 跟後備站，淨 T1M）：有搜尋字鎖 main 最少一屏高並捲至標題欄下，
+     清走還原（星掣／變動模式開緊唔清）。主頁唔行，行為不變。 */
+  function searchMainMinH(on){
+    if(!T1M_LOCAL_WATCH) return;
+    var m = document.querySelector("main");
+    if(!m) return;
+    if(on) m.style.minHeight = window.innerHeight + "px";
+    else if(!starOnly && !chgOnly) m.style.minHeight = "";
+  }
   if(q) q.addEventListener("input", function(){
     var v = q.value.trim();
     /* 暗號開機尾號匯入：主頁保留，T1M 唔要（打咩都係正常搜尋）
@@ -16,10 +25,10 @@
     }
     /* T1M 唔開搜尋 +/@ 關注（bay 關注同伺服器推送都唔開）；航班關注去詳情撳掣 */
     if(window.__T1M_NO_WATCH && /^([A-Za-z]?\d+|[A-Za-z0-9]{2,}\d+)[@+]$/i.test(v)){
-      showToast(T1M_LOCAL_WATCH ? "T1M 請喺航班詳情撳「關注」" : "T1M 專頁不設提醒功能");
+      showToast(T1M_LOCAL_WATCH ? "T1M 請在航班詳情點按「關注」" : "T1M 專頁不設提醒功能");
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
@@ -37,7 +46,7 @@
       }
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
@@ -56,7 +65,7 @@
       }
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
@@ -72,7 +81,7 @@
       }
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
@@ -85,7 +94,7 @@
       showToast(wasArmed ? ("已取消關注 " + bayMinus) : (bayMinus + " 未關注"), true);
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
@@ -95,14 +104,23 @@
       armFlightWatch(mFlight[1].toUpperCase());
       q.value = ""; query = "";
       $("qclear").parentElement.classList.remove("hasq");
-      expanded = false; render();
+      expanded = false; searchMainMinH(false); render();
       q.blur();
       return;
     }
     query = v;
     $("qclear").parentElement.classList.toggle("hasq", !!q.value);
     expanded = false;
-    render();
+    if(T1M_LOCAL_WATCH && v){
+      var _hdrEl2 = document.querySelector("header");
+      var _hdrVisible2 = window.scrollY < (_hdrEl2 ? _hdrEl2.offsetHeight : 60);
+      searchMainMinH(true);
+      render();
+      window.scrollTo(0, _hdrVisible2 ? 0 : (_hdrEl2 ? _hdrEl2.offsetHeight : 60));
+    }else{
+      searchMainMinH(false);
+      render();
+    }
   });
   /* ---------- 泊位到位提醒（隱藏功能：搜尋欄輸入 BAY+） ---------- */
   var watchBays = {};  /* bay -> {seen:{...}}，可同時 watch 多個 */
@@ -418,21 +436,108 @@
          種入後再 push 會重複；同標題＋內容＋時間已存在就唔再寫。 */
       var exists = arr.some(function(a){ return a.title === title && a.html === html && a.ts === when; });
       if(!exists) arr.push({title:title, html:html, ts:when});
-      localStorage.setItem(NOTIF_KEY, JSON.stringify(dedupeNotifHistory(arr).slice(-100)));
+      arr = dedupeNotifHistory(arr).sort(function(a, b){ return a.ts - b.ts; });
+      localStorage.setItem(NOTIF_KEY, JSON.stringify(arr.slice(-100)));
     }catch(e){}
   }
   function renderNotifHistory(){
     var list = $("nhList"); if(!list) return;
-    var arr = loadNotifHistory().slice().reverse();
-    if(!arr.length){ list.innerHTML = "<div class='nh-empty'>暫無通知記錄</div>"; return; }
+    var arr = loadNotifHistory().slice().sort(function(a, b){ return b.ts - a.ts; }); /* 最新事件在上 */
+    if(!arr.length){ list.innerHTML = "<div class='nh-empty'>暫時沒有通知記錄</div>"; return; }
     var today = new Date(); today.setHours(0,0,0,0);
     list.innerHTML = arr.map(function(a){
       var d = new Date(a.ts);
       var hm = ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2);
       if(d < today) hm = (d.getMonth()+1) + "/" + d.getDate() + " " + hm;
-      return "<div class='nh-item'><div class='nh-head'><span>"+a.title+"</span><span class='nh-time'>"+hm+"</span></div>"+a.html+"</div>";
+      var key = encodeURIComponent(a.ts + "\n" + a.title + "\n" + a.html).replace(/'/g, "%27");
+      return "<div class='nh-row'><button class='nh-del' data-nh-del='"+key+"'>刪除</button><div class='nh-item' data-nh-item='"+key+"'><div class='nh-head'><span>"+a.title+"</span><span class='nh-time'>"+hm+"</span></div>"+a.html+"</div></div>";
     }).join("");
   }
+  /* 左滑刪除單條（2026-12-24 跟後備站，淨 T1M 鈴鐺）：左滑露出紅色刪除掣，點按只刪嗰條；
+     刪除後停留通知記錄頁及原捲動位置（stopPropagation 免誤判面板外關閉）。 */
+  function deleteNotifHistory(key){
+    var list = $("nhList");
+    var scrollTop = list ? list.scrollTop : 0;
+    try{
+      var arr = loadNotifHistory().filter(function(a){ return (a.ts + "\n" + a.title + "\n" + a.html) !== key; });
+      localStorage.setItem(NOTIF_KEY, JSON.stringify(arr));
+    }catch(e){}
+    renderNotifHistory();
+    if(list) list.scrollTop = scrollTop;
+    if(typeof showToast === "function") showToast("已刪除該條通知記錄");
+  }
+  if(T1M_LOCAL_WATCH) (function(){
+    var list = $("nhList"); if(!list) return;
+    var NH_OPEN_X = -76;
+    function showDel(item){
+      var row = item.parentElement; if(!row) return;
+      if(row._nhHideTimer){ clearTimeout(row._nhHideTimer); row._nhHideTimer = null; }
+      row.classList.add("show-del");
+    }
+    function hideDelLater(item){
+      var row = item.parentElement; if(!row) return;
+      if(row._nhHideTimer) clearTimeout(row._nhHideTimer);
+      row._nhHideTimer = setTimeout(function(){
+        row._nhHideTimer = null;
+        if(!item.classList.contains("open")) row.classList.remove("show-del");
+      }, 240);
+    }
+    function closeOthers(except){
+      list.querySelectorAll(".nh-item.open").forEach(function(el){
+        if(el === except) return;
+        el.classList.remove("open"); el.classList.add("snap"); el.style.transform = "";
+        hideDelLater(el);
+      });
+    }
+    list.addEventListener("click", function(e){
+      var btn = e.target && e.target.closest ? e.target.closest("[data-nh-del]") : null;
+      if(!btn) return;
+      e.stopPropagation();
+      deleteNotifHistory(decodeURIComponent(btn.getAttribute("data-nh-del")));
+    });
+    var swipe = null;
+    list.addEventListener("pointerdown", function(e){
+      var item = e.target && e.target.closest ? e.target.closest(".nh-item") : null;
+      if(!item) return;
+      closeOthers(item);
+      swipe = {item:item, id:e.pointerId, x0:e.clientX, y0:e.clientY,
+               base:item.classList.contains("open") ? NH_OPEN_X : 0, cur:null, horiz:false};
+    });
+    list.addEventListener("pointermove", function(e){
+      if(!swipe || e.pointerId !== swipe.id) return;
+      var dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+      if(!swipe.horiz){
+        if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if(Math.abs(dy) >= Math.abs(dx)){ swipe = null; return; }
+        swipe.horiz = true;
+        showDel(swipe.item);
+        swipe.item.classList.remove("snap");
+        try{ swipe.item.setPointerCapture(e.pointerId); }catch(err){}
+      }
+      swipe.cur = Math.max(NH_OPEN_X, Math.min(0, swipe.base + dx));
+      swipe.item.style.transform = "translateX(" + swipe.cur + "px)";
+    });
+    function endSwipe(e, cancelled){
+      if(!swipe || e.pointerId !== swipe.id) return;
+      var s = swipe; swipe = null;
+      s.item.classList.add("snap");
+      if(cancelled){
+        s.item.style.transform = s.base ? "translateX(" + s.base + "px)" : "";
+        if(!s.base) hideDelLater(s.item);
+        return;
+      }
+      if(!s.horiz){
+        if(s.base){ s.item.classList.remove("open"); s.item.style.transform = ""; hideDelLater(s.item); }
+        return;
+      }
+      var open = s.cur < NH_OPEN_X / 2;
+      s.item.classList.toggle("open", open);
+      s.item.style.transform = open ? "translateX(" + NH_OPEN_X + "px)" : "";
+      if(open) showDel(s.item); else hideDelLater(s.item);
+    }
+    list.addEventListener("pointerup", function(e){ endSwipe(e, false); });
+    list.addEventListener("pointercancel", function(e){ endSwipe(e, true); });
+  })();
   function closeNotifHistory(){
     var p = $("notifhist"); if(p) p.hidden = true;
     var b = $("bellBtn"); if(b) b.classList.remove("on");
@@ -524,10 +629,10 @@
         return toMin(eff(a.f)) - toMin(eff(b.f));
       });
       return "<div style='margin-bottom:4px'><b>"+esc(bay)+"</b></div>" + items.map(function(it){
-        return "<div><b>"+esc(opId(it.f))+"</b> "+(it.typ === "arrival" ? "到港" : "離港")+" · "+esc(eff(it.f))+"</div>";
+        return "<div><b>"+esc(opId(it.f))+"</b> "+(it.typ === "arrival" ? "到港" : "離港")+" · "+(T1M_LOCAL_WATCH ? "<b>"+esc(eff(it.f))+"</b>" : esc(eff(it.f)))+"</div>";
       }).join("");
     }).join("");
-    queueAlert("🅿️ "+esc(bayNames)+" 有航班到位", html, null, dataGenTs());
+    queueAlert("🅿️ "+esc(bayNames)+(T1M_LOCAL_WATCH ? " 有航班停泊" : " 有航班到位"), html, null, dataGenTs());
   }
   /* T1M 變動頁內通知（2026-12-19 用戶定：只做頁內、唔做推送）：跟後備站同一邏輯，
      範圍淨 T1M 五間客機；開關喺「關於」頁，狀態存本機。主頁 T1M_LOCAL_WATCH 未定義，永遠唔行。 */
@@ -551,14 +656,14 @@
           var pre = dk!==today ? "明日 " : "";
           if(cfg.bay!==false && f.stand_old && f.stand && f.stand!=="—" && recent(f.stand_changed_at)){
             var k1 = dk+fid+typ+"bay"+f.stand_changed_at;
-            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 泊位更改："+f.stand_old+" → "+f.stand)+"</div>", null, hmEventTs(f.stand_changed_at, dk) || dataGenTs()); }
+            if(!_t1mSeen[k1]){ _t1mSeen[k1]=1; queueAlert("✈️ 航班變動", "<div>"+esc(pre)+"<b>"+esc(fid)+"</b> 泊位更改：<b>"+esc(f.stand_old)+"</b> → <b>"+esc(f.stand)+"</b></div>", null, hmEventTs(f.stand_changed_at, dk) || dataGenTs()); }
           }
           var eta=mins(f.eta), est=mins(f.est);
           if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
             var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
             if(delay>=(typ==="arrival"?BS.anomalyArrMin:BS.anomalyDepMin)){
               var k2 = dk+fid+typ+"delay";
-              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre+fid+" 延誤 "+delay+" 分鐘，預計 "+f.est)+"</div>", null, hmEventTs(f.est_changed_at, dk) || dataGenTs()); }
+              if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre)+"<b>"+esc(fid)+"</b> 延誤 "+delay+" 分鐘，預計 <b>"+esc(f.est)+"</b></div>", null, hmEventTs(f.est_changed_at, dk) || dataGenTs()); }
             }
           }
         });
@@ -1279,7 +1384,7 @@
         "<div>泊位：<b>"+esc(it.bay)+"</b></div>";
     }).join("");
     var _bts = list.map(function(it){ return hmEventTs(it.f.stand_changed_at, it.sdate) || dataGenTs(); });
-    queueAlert("🔔 指定航班已有泊位", html, null, Math.min.apply(null, _bts));
+    queueAlert(T1M_LOCAL_WATCH ? "🔔 指定航班已獲派泊位" : "🔔 指定航班已有泊位", html, null, Math.min.apply(null, _bts));
   }
 
 

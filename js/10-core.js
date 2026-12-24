@@ -489,12 +489,12 @@ function fetchDataJson(){
     var today = (DB && DB.dates) ? DB.dates[1] : "";
     function fmt(it){
       var dtag = (it.date && today && it.date !== today) ? "（" + md(it.date) + "）" : "";
-      return "<b>" + esc(opId(it.f)) + "</b> " + (it.typ === "arrival" ? "↓" : "↑") +
-             " " + esc(it.tm) + it.mark + dtag;
+      return "<b>" + esc(opId(it.f)) + "</b> " + (it.typ === "arrival" ? "🛬" : "🛫") +
+             " <b>" + esc(it.tm) + it.mark + "</b>" + dtag;
     }
-    var gap = c.diff < 0 ? ("↓早" + (-c.diff) + "分鐘") : ("相差" + c.diff + "分鐘");
-    return "<div><b>" + esc(c.team) + "</b>：" + fmt(c.prev) + " → " + fmt(c.next) +
-           "，" + gap + "（" + esc(c.reason) + "）</div>";
+    var gap = c.diff < 0 ? ("到港早" + (-c.diff) + "分鐘") : ("相差" + c.diff + "分鐘");
+    return "<div>" + esc(c.team) + "：" + fmt(c.prev) + " → " + fmt(c.next) +
+           "，" + gap + "</div>";
   }
   /* forceTeams（可選）：保存組數嗰陣傳入涉及組別，嗰啲組嘅衝突即彈（唔理去重）；
      冇傳＝數據更新後全檢，淨彈簽名未見過嘅（時間／狀態變咗簽名就變）。

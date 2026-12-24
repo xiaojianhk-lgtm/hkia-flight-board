@@ -291,8 +291,14 @@ try{
   #notifhist{position:fixed; left:50%; top:12%; transform:translateX(-50%); z-index:210; width:min(92vw,420px);}
   #notifhist[hidden]{display:none;}
   .nh-list{max-height:55vh; overflow-y:auto; margin-bottom:12px;}
-  .nh-item{padding:8px 0; border-bottom:1px solid var(--line);}
-  .nh-item:last-child{border-bottom:0;}
+  /* 左滑刪除單條（2026-12-24 跟後備站）：紅色刪除掣藏右邊，左滑露出再點按；
+     平時 visibility:hidden，免小數像素邊緣透出紅色豎線 */
+  .nh-row{position:relative; overflow:hidden; border-bottom:1px solid var(--line);}
+  .nh-row:last-child{border-bottom:0;}
+  .nh-del{position:absolute; top:0; right:0; bottom:0; width:76px; border:0; background:#c00; color:#fff; font-size:14px; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; visibility:hidden;}
+  .nh-row.show-del .nh-del{visibility:visible;}
+  .nh-item{position:relative; background:var(--card); padding:8px 0; touch-action:pan-y; will-change:transform;}
+  .nh-item.snap{transition:transform .2s ease;}
   .nh-head{display:flex; justify-content:space-between; gap:8px; font-weight:700; color:var(--accent); margin-bottom:2px;}
   .nh-time{font-weight:400; font-size:12px; color:var(--muted); white-space:nowrap;}
   .nh-empty{color:var(--muted); text-align:center; padding:18px 0;}
@@ -494,8 +500,20 @@ try{
   .about-card h3{margin:0 0 10px; font-size:17px;}
   .about-card h4{margin:14px 0 6px; font-size:12px; letter-spacing:2px; color:var(--accent2); font-weight:700;}
   .about-card h4:first-of-type{margin-top:2px;}
-  .about-card ul{margin:0 0 10px; padding-left:20px; font-size:13px;}
+  /* 2026-12-24 關於頁 A 分組卡片（跟後備站）：每節一張卡，變動通知卡排「數據」之下 */
+  .about-card ul{margin:0; padding:11px 14px 11px 32px; font-size:13px; line-height:1.55;
+    background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--sel-shadow);}
   .about-card li{margin-bottom:7px;}
+  .about-card li:last-child{margin-bottom:0;}
+  .about-pushcard{margin-top:14px; padding:2px 14px; font-size:13.5px;
+    background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--sel-shadow);}
+  .about-row{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--line); cursor:pointer;}
+  .about-row:last-child{border-bottom:0;}
+  .about-row .t{flex:1;}
+  .about-row .sub{display:block; font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .about-pushcard.push-off .about-row-master{border-bottom:0;}
+  .about-sub{overflow:hidden; max-height:340px; opacity:1; transition:max-height .28s ease, opacity .2s ease;}
+  .about-pushcard.push-off .about-sub{max-height:0; opacity:0;}
   .about-sw{appearance:none;-webkit-appearance:none;width:46px;height:27px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:0 0 auto;transition:background .2s;margin:0;}
   .about-sw::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s;}
   .about-sw:checked{background:var(--accent2);}
@@ -728,19 +746,13 @@ try{(function(){
   <div class="about-card">
     <h3>航班資訊</h3>
     <div style="color:var(--muted);font-size:11px;letter-spacing:2px;margin:2px 0 6px;">FLIGHT INFORMATION · HKG · T1M</div>
-    <h4>變動通知</h4>
-    <div style="font-size:13.5px;">
-      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);"><span style="flex:1;">變動通知<span style="display:block;font-size:11.5px;color:var(--muted);">上班打開，下班關閉（開住頁面彈通知）</span></span><input type="checkbox" id="chgAlertOn" class="about-sw"></label>
-      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);"><span style="flex:1;">泊位更改<span style="display:block;font-size:11.5px;color:var(--muted);">航班轉 Bay 即通知</span></span><input type="checkbox" id="chgAlertBay" class="about-sw"></label>
-      <label style="display:flex;align-items:center;gap:10px;padding:9px 0;"><span style="flex:1;">大延誤<span style="display:block;font-size:11.5px;color:var(--muted);">到港延誤 120 分鐘／離港延誤 15 分鐘</span></span><input type="checkbox" id="chgAlertDelay" class="about-sw"></label>
-    </div>
     <h4>操作</h4>
     <ul>
-      <li>點擊航班：添加備註及組數，僅儲存於本機；添加備註會自動關注。組數每日 05:00 清空。</li>
-      <li>航班詳情撳「關注」：泊位出現／更改、到港前 10 分鐘或離港前 60 分鐘，開住頁面會彈提醒。關注僅儲存於本機，不設推送。</li>
-      <li>長按泊位：高亮同區泊位（再次長按取消）</li>
-      <li>長按組數：高亮同組航班</li>
-      <li>長按「！」／星掣（該模式開啟時）：批量清除</li>
+      <li>點按航班：加入備註及組數，僅儲存於此裝置；加入備註會自動關注。組數每日 05:00 清空。</li>
+      <li>航班詳情點按「關注」：泊位出現／更改、到港前 10 分鐘或離港前 60 分鐘，開啟頁面時會彈出提醒。關注僅儲存於此裝置，不設推送。</li>
+      <li>長按泊位：突出顯示同區泊位（再次長按取消）</li>
+      <li>長按組數：突出顯示同組航班</li>
+      <li>長按「！」／星形按鈕（該模式開啟時）：批量清除</li>
       <li>雙擊：返回時間線</li>
     </ul>
     <h4>時間標記</h4>
@@ -750,12 +762,19 @@ try{(function(){
     </ul>
     <h4>數據</h4>
     <ul>
-      <li>每 3 分鐘自動更新；下拉或點右上角刷新圖標可手動更新</li>
-      <li>數據更新時間超過 12 分鐘未更新，會紅色閃爍提示</li>
+      <li>每 3 分鐘自動更新；下拉或點按右上角更新圖示，可手動更新</li>
+      <li>數據超過 12 分鐘未更新時，將以紅色閃爍提示</li>
       <li>航班資料來自公開渠道；天氣警告來自香港天文台</li>
     </ul>
+    <div class="about-pushcard" id="aboutPushCard">
+      <label class="about-row about-row-master"><span class="t"><b>變動通知</b><span class="sub">上班時開啟，下班時關閉（開啟頁面時彈出通知）</span></span><input type="checkbox" id="chgAlertOn" class="about-sw"></label>
+      <div class="about-sub" id="aboutPushSub">
+        <label class="about-row"><span class="t">泊位更改<span class="sub">航班泊位更改時即時通知</span></span><input type="checkbox" id="chgAlertBay" class="about-sw"></label>
+        <label class="about-row"><span class="t">大延誤<span class="sub">到港延誤 120 分鐘／離港延誤 15 分鐘</span></span><input type="checkbox" id="chgAlertDelay" class="about-sw"></label>
+      </div>
+    </div>
     <div style="display:flex;gap:8px;margin-top:14px;">
-      <button id="restoreHiddenBtn" style="flex:1;font-size:12.5px;padding:9px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);font-weight:400;">還原隱藏航班</button>
+      <button id="restoreHiddenBtn" style="flex:1;font-size:12.5px;padding:9px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);font-weight:400;">恢復顯示已隱藏航班</button>
     </div>
     <details style="margin:10px 0 0;font-size:12px;color:var(--muted);">
       <summary style="cursor:pointer;text-align:center;color:var(--text);">免責聲明</summary>

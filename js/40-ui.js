@@ -119,8 +119,9 @@
       render();
       window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
     }else{
-      /* 閂星掣：放返高度，保留標題行顯示狀態（2026-12-20 跟後備站） */
-      if(mainEl) mainEl.style.minHeight = "";
+      /* 閂星掣：放返高度，保留標題行顯示狀態（2026-12-20 跟後備站）；
+         T1M 有搜尋字就保留鎖高（2026-12-24 搜尋捲走修復） */
+      if(mainEl && !(T1M_LOCAL_WATCH && query)) mainEl.style.minHeight = "";
       render();
       scrollPreserveHdr({vis:_hdrVisible, h:(hdr?hdr.offsetHeight:60)});
     }
@@ -130,7 +131,7 @@
       if(starOnly){
         var n = 0;
         try{ if(typeof starOnlyCount === "function") n = starOnlyCount(); }catch(e){}
-        showToast(n > 0 ? (isT1M ? "只顯示有備註（" + n + " 班）" : "只顯示關注＋有備註（" + n + " 班）") : (isT1M ? "暫時冇有備註嘅航班" : "暫時冇關注或有備註嘅航班"));
+        showToast(n > 0 ? (isT1M ? "只顯示有備註（" + n + " 班）" : (T1M_LOCAL_WATCH ? "只顯示已關注及有備註的航班（" + n + " 班）" : "只顯示關注＋有備註（" + n + " 班）")) : (isT1M ? "暫時冇有備註嘅航班" : (T1M_LOCAL_WATCH ? "暫時沒有關注或有備註的航班" : "暫時冇關注或有備註嘅航班")));
       }else{
         showToast("已顯示全部航班");
       }
@@ -157,7 +158,7 @@
       render();
       window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
     }else{
-      if(mainEl) mainEl.style.minHeight = "";
+      if(mainEl && !(T1M_LOCAL_WATCH && query)) mainEl.style.minHeight = "";
       render();
       scrollPreserveHdr({vis:_hdrVisible, h:(hdr?hdr.offsetHeight:60)});
     }
@@ -165,7 +166,7 @@
       if(chgOnly){
         var n = 0;
         try{ if(typeof chgOnlyCount === "function") n = chgOnlyCount(); }catch(e){}
-        showToast(n > 0 ? "只顯示變動航班（" + n + " 班）" : "暫時冇變動航班");
+        showToast(n > 0 ? "只顯示變動航班（" + n + " 班）" : (T1M_LOCAL_WATCH ? "暫時沒有變動航班" : "暫時冇變動航班"));
       }else{
         showToast("已顯示全部航班");
       }
@@ -238,15 +239,24 @@
     });
     _longPress(_starBtn, function(){ return !!starOnly; }, function(){
       var clearWatches = function(){ flightWatches = {}; saveFlightWatch(); };
-      var clearNotesTeams = function(){
-        Object.keys(WATCH).forEach(function(k){ if(WATCH[k]){ delete WATCH[k].note; delete WATCH[k].team; delete WATCH[k].insp; if(!WATCH[k].ackStand && !WATCH[k].ackEst) delete WATCH[k]; } });
+      /* 批量清除四項（2026-12-24 跟後備站整理）：關注連備註／組數單獨／圈選標記／以上全部。
+         每項只刪自己欄位，其餘（包括已讀 ack）不動；entry 空了才刪。 */
+      var pruneWatch = function(k){
+        var w = WATCH[k];
+        if(w && !w.note && !w.stand && !w.team && !w.insp && !w.ackStand && !w.ackEst) delete WATCH[k];
+      };
+      var clearField = function(field){
+        var n = 0;
+        Object.keys(WATCH).forEach(function(k){ var w = WATCH[k]; if(w && w[field]){ n++; delete w[field]; pruneWatch(k); } });
         saveWatch();
+        return n;
       };
       var done = function(msg){ _lpReset(); starOnly = false; updateStarBtn(); render(); if(typeof showToast === "function") showToast(msg); };
       _choiceOverlay("批量清除", [
-        {label:"取消全部關注", danger:true, fn:function(){ clearWatches(); done("已取消全部關注"); }},
-        {label:"清除備註和組數", danger:true, fn:function(){ clearNotesTeams(); done("已清除備註和組數"); }},
-        {label:"兩者一起清除", danger:true, fn:function(){ clearWatches(); clearNotesTeams(); done("已清除關注、備註和組數"); }}
+        {label:"取消關注及清除備註", danger:true, fn:function(){ clearWatches(); clearField("note"); done("已取消關注及清除備註"); }},
+        {label:"清除所有組數", danger:true, fn:function(){ var n = clearField("team"); done(n > 0 ? "已清除 " + n + " 班航班的組數" : "暫時沒有組數"); }},
+        {label:"清除所有圈選標記", danger:true, fn:function(){ var n = clearField("insp"); done(n > 0 ? "已清除 " + n + " 班航班的圈選標記" : "暫時沒有圈選標記"); }},
+        {label:"清除以上全部", danger:true, fn:function(){ clearWatches(); clearField("note"); clearField("team"); clearField("insp"); done("已清除關注、備註、組數及圈選標記"); }}
       ]);
     });
   }
@@ -1186,8 +1196,12 @@
     var els = { on: $("chgAlertOn"), bay: $("chgAlertBay"), delay: $("chgAlertDelay") };
     if(!els.on) return;
     els.on.checked = !!cfg.on; els.bay.checked = cfg.bay !== false; els.delay.checked = cfg.delay !== false;
+    var _card = $("aboutPushCard");
+    if(_card) _card.classList.toggle("push-off", !cfg.on); /* 設計 A：總開關關閉收起子開關 */
     function sync(){
       cfg = { on: els.on.checked, bay: els.bay.checked, delay: els.delay.checked };
+      var _card2 = $("aboutPushCard");
+      if(_card2) _card2.classList.toggle("push-off", !cfg.on);
       try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){}
       if(typeof showToast === "function") showToast(cfg.on ? "變動通知已開啟" : "變動通知已關閉");
       if(cfg.on && typeof checkT1MChangeAlerts === "function"){ checkT1MChangeAlerts(); if(typeof flushAlerts === "function") flushAlerts(); }
@@ -1200,8 +1214,8 @@
   if(_rhBtn) _rhBtn.addEventListener("click", function(){
     var n = 0;
     try{ if(typeof unhideAllFlights === "function") n = unhideAllFlights(); }catch(e){}
-    _rhBtn.textContent = "還原隱藏航班";
-    try{ showToast(n > 0 ? "已還原 " + n + " 班已隱藏航班" : "沒有已隱藏的航班"); }catch(e){}
+    _rhBtn.textContent = T1M_LOCAL_WATCH ? "恢復顯示已隱藏航班" : "還原隱藏航班";
+    try{ showToast(n > 0 ? (T1M_LOCAL_WATCH ? "已恢復顯示 " + n + " 班已隱藏航班" : "已還原 " + n + " 班已隱藏航班") : "沒有已隱藏的航班"); }catch(e){}
     try{ render(); }catch(e){}
   });
   var overlay = $("aboutOverlay");
