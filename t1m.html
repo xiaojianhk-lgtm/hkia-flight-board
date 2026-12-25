@@ -745,7 +745,7 @@ try{(function(){
 
 <div id="aboutOverlay" role="dialog" aria-modal="true" aria-label="關於">
   <div class="about-card">
-    <h3>航班資訊</h3>
+    <h3 id="aboutTitle">航班資訊</h3>
     <div style="color:var(--muted);font-size:11px;letter-spacing:2px;margin:2px 0 6px;">FLIGHT INFORMATION · HKG · T1M</div>
     <h4>操作</h4>
     <ul>
@@ -772,6 +772,15 @@ try{(function(){
       <div class="about-sub" id="aboutPushSub">
         <label class="about-row"><span class="t">泊位更改<span class="sub">航班泊位更改時即時通知</span></span><input type="checkbox" id="chgAlertBay" class="about-sw"></label>
         <label class="about-row"><span class="t">大延誤<span class="sub">到港延誤 120 分鐘／離港延誤 15 分鐘</span></span><input type="checkbox" id="chgAlertDelay" class="about-sw"></label>
+      </div>
+    </div>
+    <div class="about-pushcard" id="t1mPushCard" hidden>
+      <label class="about-row about-row-master"><span class="t"><b>推送通知</b><span class="sub">關閉頁面後仍可收到通知</span></span><input type="checkbox" id="t1mPushOn" class="about-sw"></label>
+      <div class="about-sub" id="t1mPushSub">
+        <label class="about-row"><span class="t">關注航班泊位更改</span><input type="checkbox" id="t1mPushBay" class="about-sw"></label>
+        <label class="about-row"><span class="t">關注航班大延誤</span><input type="checkbox" id="t1mPushDelay" class="about-sw"></label>
+        <label class="about-row"><span class="t">到港／離港前提醒</span><input type="checkbox" id="t1mPushRemind" class="about-sw"></label>
+        <label class="about-row"><span class="t">變動推送<span class="sub">T1M 航空公司泊位更改／大延誤</span></span><input type="checkbox" id="t1mPushChange" class="about-sw"></label>
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px;">

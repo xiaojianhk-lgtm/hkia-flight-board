@@ -950,6 +950,7 @@
   var FW_KEY = T1M_LOCAL_WATCH ? "hkia-t1m-flightwatch-v1" : "hkia-flightwatch-v1";
   function saveFlightWatch(){
     try{ localStorage.setItem(FW_KEY, JSON.stringify({flights:flightWatches})); }catch(e){ if(typeof saveFailToast === "function") saveFailToast(); }
+    if(T1M_LOCAL_WATCH && typeof window.__t1mPushSync === "function") window.__t1mPushSync();
   }
   function loadFlightWatch(){
     if(window.__T1M_NO_WATCH && !T1M_LOCAL_WATCH) return;

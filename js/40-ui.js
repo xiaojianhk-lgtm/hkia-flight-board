@@ -1210,6 +1210,90 @@
     els.bay.addEventListener("change", sync);
     els.delay.addEventListener("change", sync);
   })();
+  /* T1M 推送（2026-12-25 隱藏開關）：長按關於標題 2 秒顯示推送卡，記住解鎖。
+     獨立 Worker hkia-t1m-push 做檢查；訂閱共用主頁 VAPID（同域名共用 SW，
+     新 VAPID 會頂走主頁訂閱），派送經主頁 Worker relay。主頁模式零變動。 */
+  (function(){
+    if(typeof T1M_LOCAL_WATCH === "undefined" || !T1M_LOCAL_WATCH) return;
+    var KEY = "hkia-t1m-push-v1";
+    var cfg = { unlocked:false, on:false, bay:true, delay:true, remind:true, change:false };
+    try{ var o = JSON.parse(localStorage.getItem(KEY)); if(o) cfg = Object.assign(cfg, o); }catch(e){}
+    var card = $("t1mPushCard"); if(!card) return;
+    var els = { on:$("t1mPushOn"), bay:$("t1mPushBay"), delay:$("t1mPushDelay"), remind:$("t1mPushRemind"), change:$("t1mPushChange") };
+    function save(){ try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} }
+    function paint(){
+      card.hidden = !cfg.unlocked;
+      els.on.checked = !!cfg.on; els.bay.checked = cfg.bay !== false; els.delay.checked = cfg.delay !== false;
+      els.remind.checked = cfg.remind !== false; els.change.checked = !!cfg.change;
+      card.classList.toggle("push-off", !cfg.on);
+    }
+    var title = $("aboutTitle"), pressT = null;
+    if(title){
+      var start = function(){ pressT = setTimeout(function(){ cfg.unlocked = true; save(); paint(); if(typeof showToast === "function") showToast("推送設定已顯示"); }, 2000); };
+      var cancel = function(){ if(pressT){ clearTimeout(pressT); pressT = null; } };
+      title.addEventListener("touchstart", start, {passive:true});
+      title.addEventListener("touchend", cancel); title.addEventListener("touchmove", cancel);
+      title.addEventListener("mousedown", start); title.addEventListener("mouseup", cancel); title.addEventListener("mouseleave", cancel);
+    }
+    function devId(){ try{ return localStorage.getItem("hkia-device-id") || ""; }catch(e){ return ""; } }
+    function urlToUint8(b64){ var pad = "=".repeat((4 - b64.length % 4) % 4); var raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/")); var out = new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) out[i] = raw.charCodeAt(i); return out; }
+    var syncTimer = null;
+    window.__t1mPushSync = function(){
+      if(!cfg.on) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async function(){
+        try{
+          var reg = await navigator.serviceWorker.ready;
+          var sub = await reg.pushManager.getSubscription();
+          if(!sub) return;
+          var watches = [];
+          try{
+            var fw = JSON.parse(localStorage.getItem("hkia-t1m-flightwatch-v1") || "null");
+            var flights = (fw && fw.flights) || {};
+            Object.keys(flights).forEach(function(k){
+              var parts = k.split("|"), w = flights[k] || {};
+              watches.push({ id: parts[0], typ: parts[1] || "departure", date: w.date || "", sdate: w.sdate || "", seenBay: w.seenBay || "", rem: w.rem || 0 });
+            });
+          }catch(e){}
+          await fetch("https://hkia-t1m-push.xiaojian-hk.workers.dev/t1m/sync", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ deviceId: devId(), endpoint: sub.endpoint, cfg: cfg, watches: watches })
+          });
+        }catch(e){}
+      }, 800);
+    };
+    async function enable(){
+      if(!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("不支援推送");
+      var perm = await Notification.requestPermission();
+      if(perm !== "granted") throw new Error("未允許通知");
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if(!sub){
+        var keyRes = await fetch("https://hkia-push.xiaojian-hk.workers.dev/push/vapid-public");
+        var vapidPub = (await keyRes.text()).trim();
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlToUint8(vapidPub) });
+      }
+      var sj = sub.toJSON(); sj.deviceId = devId();
+      var r1 = await fetch("https://hkia-push.xiaojian-hk.workers.dev/push/subscribe", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(sj) });
+      if(!r1.ok) throw new Error("訂閱失敗 " + r1.status);
+      window.__t1mPushSync();
+    }
+    async function onChange(){
+      cfg = { unlocked: cfg.unlocked, on: els.on.checked, bay: els.bay.checked, delay: els.delay.checked, remind: els.remind.checked, change: els.change.checked };
+      save(); paint();
+      if(cfg.on){
+        try{ await enable(); if(typeof showToast === "function") showToast("T1M 推送已開啟"); }
+        catch(e){ cfg.on = false; save(); paint(); if(typeof showToast === "function") showToast("開啟失敗：" + (e.message || e)); }
+      }else{
+        try{ await fetch("https://hkia-t1m-push.xiaojian-hk.workers.dev/t1m/off", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ deviceId: devId() }) }); }catch(e){}
+        if(typeof showToast === "function") showToast("T1M 推送已關閉");
+      }
+      if(cfg.on) window.__t1mPushSync();
+    }
+    [els.on, els.bay, els.delay, els.remind, els.change].forEach(function(el){ el.addEventListener("change", onChange); });
+    paint();
+    if(cfg.on) window.__t1mPushSync(); /* 開頁同步訂閱／關注，防靜默失效 */
+  })();
   var _rhBtn = $("restoreHiddenBtn");
   if(_rhBtn) _rhBtn.addEventListener("click", function(){
     var n = 0;
