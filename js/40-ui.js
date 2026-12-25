@@ -1257,7 +1257,7 @@
           }catch(e){}
           await fetch("https://hkia-t1m-push.xiaojian-hk.workers.dev/t1m/sync", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ deviceId: devId(), endpoint: sub.endpoint, cfg: cfg, watches: watches })
+            body: JSON.stringify({ deviceId: devId(), endpoint: sub.endpoint, keys: (sub.toJSON() || {}).keys || null, cfg: cfg, watches: watches })
           });
         }catch(e){}
       }, 800);
