@@ -1252,7 +1252,7 @@
             var flights = (fw && fw.flights) || {};
             Object.keys(flights).forEach(function(k){
               var parts = k.split("|"), w = flights[k] || {};
-              watches.push({ id: parts[0], typ: parts[1] || "departure", date: w.date || "", sdate: w.sdate || "", seenBay: w.seenBay || "", rem: w.rem || 0 });
+              watches.push({ id: parts[0], typ: parts[1] || "departure", date: w.date || "", sdate: w.sdate || "", seenBay: w.seenBay || "", rem: w.rem || 0, seenEst: (w.seenEst === undefined ? undefined : w.seenEst) });
             });
           }catch(e){}
           await fetch("https://hkia-t1m-push.xiaojian-hk.workers.dev/t1m/sync", {

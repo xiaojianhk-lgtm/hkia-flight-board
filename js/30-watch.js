@@ -1115,6 +1115,10 @@
     var entry = {};
     if(exist){ Object.keys(exist).forEach(function(k2){ entry[k2] = exist[k2]; }); }
     entry.seenBay = bay;
+    if(T1M_LOCAL_WATCH && entry.seenEst === undefined){
+      var _armEst = (it.f.est && it.f.est !== "—") ? it.f.est : null;
+      entry.seenEst = _armEst;
+    }
     entry.date = effTarget;
     entry.sdate = newSdate;
     if(T1M_LOCAL_WATCH) entry.silent = true;
@@ -1329,6 +1333,17 @@
         }else{
           /* bay 無變：清 miss 計數 */
           if(flightMiss[fid]) delete flightMiss[fid];
+        }
+        /* T1M S 轉 E（跟後備站）：關注時只有 S，之後出現 E 彈頁內通知一次；
+           舊 watch 未 seed 首次見 E 靜默 seed，唔誤報。 */
+        if(T1M_LOCAL_WATCH){
+          var _estNow = (it.f.est && it.f.est !== "—") ? it.f.est : "";
+          if(_estNow && w.seenEst === undefined){ w.seenEst = _estNow; changed = true; }
+          else if(_estNow && !w.seenEst){
+            w.seenEst = _estNow; changed = true;
+            queueAlert("✈️ 關注航班有預計時間", "<div><b>"+esc(parts[0])+"</b> "+(it.typ==="arrival"?"到港":"離港")+" · 預計 <b>"+esc(_estNow)+"E</b>（原定 <b>"+esc(it.f.eta)+"</b>）</div>", null, (typeof changeClockTs === "function" ? changeClockTs(it.f.est_changed_at) : null));
+            if(typeof window.__t1mPushSync === "function") window.__t1mPushSync();
+          }
         }
         /* T1M 起飛／到港前提醒：淨頁面 banner，唔推電話；每個關注淨彈一次（w.rem）。
            窗口由 remindDue 計（用而家嘅預計時間，延誤改咗時間會跟住郁，未彈嗰陣）。 */
