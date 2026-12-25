@@ -1226,6 +1226,8 @@ function fetchDataJson(){
     }
     /* 變動狀態（2026-12-08，T1M）：時間／bay 行要括號顯示變動鐘點、下面已讀行要判斷，呢度計一次，兩邊共用；主頁唔用（括號用 T1M_AIRLINES 閘住） */
         var cr = changeRed(typ, f);
+    var _ackBtn = (T1M_AIRLINES && (cr.time || cr.bay)) ? " <button class='nbtn' data-act='ack-change' style='padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);'>已知</button>" : "";
+    var _ackUsed = false;
     /* 已讀後保留變動鐘點（2026-12-13 用戶要求）：撳已讀清紅之後，詳情板括號鐘點照留，
        唔跟紅色一齊消失；之後再變新值，ack 對唔上新值，重新變紅＋鐘點更新。 */
     var _ackW = ackEntry(typ, f) || {};
@@ -1279,7 +1281,7 @@ function fetchDataJson(){
           return esc(x) + (t ? " <span style='color:var(--muted);'>("+esc(t)+")</span>" : "");
         }).join(" → ");
       }
-      h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+(_bhHtml || bh.map(function(x){ return esc(x); }).join(" → "))+(!_bhHtml && T1M_AIRLINES && _showStandAt ? " <span style='color:var(--muted);'>("+esc(f.stand_changed_at)+")</span>" : "")+"</div>";
+      h += "<div><span>"+(typ==="arrival"?"泊位變動：":"閘口變動：")+"</span>"+(_bhHtml || bh.map(function(x){ return esc(x); }).join(" → "))+(!_bhHtml && T1M_AIRLINES && _showStandAt ? " <span style='color:var(--muted);'>("+esc(f.stand_changed_at)+")</span>" : "")+_ackBtn+"</div>"; _ackUsed = !!_ackBtn;
     }
     /* L16：手動泊位遮住真 bay 變動嗰陣，詳情行講明真 bay 已經變咗，唔好靜默遮住 */
     var msD = manualStand(typ, f);
@@ -1316,8 +1318,8 @@ function fetchDataJson(){
     /* 已讀確認＋變動鐘點（T1M 專用，2026-12-08，跟後備站；主頁唔出呢行）。
        有未確認變動（紅）嗰陣先出，撳一下清走呢班機嘅紅，詳情板唔閂。
        變動鐘點（括號版）：鐘點跟返各自嗰行（時間行／閘口行後面括號），呢度淨低已讀連結，獨立一行右對齊。 */
-    if(T1M_AIRLINES && (cr.time || cr.bay)){
-      h += "<div style='margin-top:6px;'><button class='nbtn' data-act='ack-change' style='padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);'>已知</button></div>";
+    if(_ackBtn && !_ackUsed){
+      h += "<div style='margin-top:6px;'>"+_ackBtn.trim()+"</div>";
     }
     h += "<div style='margin-top:6px;white-space:nowrap;'><button class='nbtn' data-act='copy-flight'>📋 複製航班資料</button> "+
          "<a class='nbtn' style='text-decoration:none;display:inline-block;font-family:inherit;line-height:normal;vertical-align:baseline;' href='https://www.flightradar24.com/data/flights/"+esc(frId)+"' rel='noopener'>✈️ Flightradar24</a>"+fltHtml;
