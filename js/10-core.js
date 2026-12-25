@@ -1255,10 +1255,10 @@ function fetchDataJson(){
         if(typ === "departure"){
           // 改動歷史鏈：有就顯示成條鏈（07:50 → 08:15 → 08:45），冇就原定 → 而家。
           var th = (f.est_hist && f.est_hist.length >= 2) ? f.est_hist : [f.eta, f.est];
-          h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+"</div>";
+          h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)) ? _ackBtn : "")+"</div>"; if(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand))) _ackUsed = !!_ackBtn;
         }else{
           // 到港（主頁＋T1M）：淨係延誤分鐘數（2026-12-01 20:50 用戶話時間鏈太長、冇必要；2026-12-01 21:21 bay 鏈都刪埋，A 咗之後紀錄留唔住）。
-          h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+"</div>";
+          h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)) ? _ackBtn : "")+"</div>"; if(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand))) _ackUsed = !!_ackBtn;
         }
       }
     }
