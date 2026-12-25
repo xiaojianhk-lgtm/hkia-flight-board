@@ -1316,10 +1316,8 @@ function fetchDataJson(){
     /* 已讀確認＋變動鐘點（T1M 專用，2026-12-08，跟後備站；主頁唔出呢行）。
        有未確認變動（紅）嗰陣先出，撳一下清走呢班機嘅紅，詳情板唔閂。
        變動鐘點（括號版）：鐘點跟返各自嗰行（時間行／閘口行後面括號），呢度淨低已讀連結，獨立一行右對齊。 */
-    if(T1M_AIRLINES){
-      if(cr.time || cr.bay){
-        h += "<div style='margin-top:6px;text-align:right;'><span data-act='ack-change' style='font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer;'>已讀，清除紅色標記</span></div>";
-      }
+    if(T1M_AIRLINES && (cr.time || cr.bay)){
+      h += "<div style='margin-top:6px;'><button class='nbtn' data-act='ack-change' style='padding:6px 10px;font-size:13px;white-space:nowrap;border-color:var(--accent2);color:var(--accent2);'>已知</button></div>";
     }
     h += "<div style='margin-top:6px;white-space:nowrap;'><button class='nbtn' data-act='copy-flight'>📋 複製航班資料</button> "+
          "<a class='nbtn' style='text-decoration:none;display:inline-block;font-family:inherit;line-height:normal;vertical-align:baseline;' href='https://www.flightradar24.com/data/flights/"+esc(frId)+"' rel='noopener'>✈️ Flightradar24</a>"+fltHtml;
