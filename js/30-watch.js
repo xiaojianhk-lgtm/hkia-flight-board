@@ -1312,7 +1312,10 @@
         }
         if(flightErr[fid]) delete flightErr[fid];
         var bay = flightBay(it.f);
-        if(bay && bay !== "—" && bay !== w.seenBay){
+        if(bay && w.seenBay && bay !== w.seenBay && it.f.remote_gate && (w.seenBay === it.f.remote_gate || bay === it.f.remote_gate) && (bay === it.f.remote_stand || w.seenBay === it.f.remote_stand || bay === it.f.stand && w.seenBay === it.f.remote_gate)){
+          w.seenBay = bay; changed = true;
+          if(flightMiss[fid]) delete flightMiss[fid];
+        }else if(bay && bay !== "—" && bay !== w.seenBay){
           /* 新有 Bay（或轉咗 Bay） */
           fresh.push({fid:fid, typ:it.typ, f:it.f, bay:bay, sdate:it.sdate});
           w.seenBay = bay;

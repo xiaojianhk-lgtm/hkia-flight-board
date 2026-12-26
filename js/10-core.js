@@ -57,7 +57,7 @@ function _setBackupMode(on){
       showToast(on ? "主頁數據異常，暫用後備站數據" : "主頁數據已恢復", true);
   }catch(e){}
 }
-function fetchDataJson(){
+function _fetchDataJsonRaw(){
   if (!__HOST_OK) return Promise.reject(new Error("unauthorized host"));
   /* T1M 專頁：t1m.html 設咗 window.__T1M_DATA_URL（後備站 Worker，即場打機管局 API），
      主頁唔設呢個 flag，行返原路，行為零變動 */
@@ -118,6 +118,33 @@ function fetchDataJson(){
     throw err;
   });
 }
+function _rsDisplayOn(){
+  try{
+    var isT1M = !!(typeof window !== "undefined" && window.__T1M_DATA_URL);
+    if(typeof BS !== "undefined") return isT1M ? BS.remoteStandT1M !== false : BS.remoteStandMain !== false;
+  }catch(e){}
+  return true;
+}
+function _applyRemoteDisplay(d){
+  try{
+    if(!d || !d.days) return d;
+    var on = _rsDisplayOn();
+    Object.keys(d.days).forEach(function(dk){
+      ((d.days[dk] && d.days[dk].departure) || []).forEach(function(f){
+        if(!f.remote_gate) return;
+        if(on){ if(f.remote_stand) f.stand = f.remote_stand; return; }
+        var actual = f.remote_stand || f.stand;
+        f.remote_stand = actual;
+        f.stand = f.remote_gate;
+        if(f.stand_old && f.remote_prev_gate && f.stand_old === f.remote_prev_stand) f.stand_old = f.remote_prev_gate;
+        else if(f.stand_old && f.stand_old !== f.remote_gate && !/^(227|228|229|230|511|512|513|514|515|520|521|522|523|524)$/.test(f.stand_old)) delete f.stand_old;
+        if(Array.isArray(f.stand_hist)) f.stand_hist = f.stand_hist.map(function(x){ return x === actual ? f.remote_gate : (x === f.remote_prev_stand && f.remote_prev_gate ? f.remote_prev_gate : x); });
+      });
+    });
+  }catch(e){}
+  return d;
+}
+function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); }
   var detailAnimKey = null; /* 淨 T1M 用：點開詳情先播滑下動畫，刷新唔重播 */
   var DB = null, dateIdx = 1, query = "", starOnly = false, chgOnly = false; /* starOnly：星掣篩選（2026-11-21），淨顯示關注＋有備註航班；chgOnly：變動掣篩選（2026-12-08，T1M 跟後備站），淨顯示有變動又未完航班 */
   var hideCargo = true, hidePax = false, onlyHas = true, hideCX = false, dirMode = "both";
@@ -657,7 +684,8 @@ function fetchDataJson(){
   loadAirlineLists();
   /* 統一設定（2026-12-20 管理空間）：管理頁／管理空間改，呢度開頁讀；
      讀唔到用下面舊寫死預設，絕不白屏。 */
-  var BS = { remindArrMin: 10, remindDepMin: 60, anomalyArrMin: 120, anomalyDepMin: 15, ackReredMin: 15,
+  var _rsCacheDisp = {}; try{ _rsCacheDisp = JSON.parse(localStorage.getItem("hkia-rs-display") || "{}"); }catch(e){}
+  var BS = { remoteStandMain: _rsCacheDisp.main !== false, remoteStandT1M: _rsCacheDisp.t1m !== false, remindArrMin: 10, remindDepMin: 60, anomalyArrMin: 120, anomalyDepMin: 15, ackReredMin: 15,
     teamGapArrEArrEMin: 35, teamGapArrEArrEMax: 50, teamGapArrEDep: 100, teamGapArrAArrE: 25, teamGapArrADep: 80, teamGapDepArr: -5, teamGapDepDep: 50 }; /* teamGap*：組數提示門檻，管理頁可調（淨 T1M 用） */
   var BOARD_SETTINGS_URL = "https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json";
   function loadBoardSettings(){
@@ -674,6 +702,12 @@ function fetchDataJson(){
         num("teamGapArrEArrEMin", 0, 720); num("teamGapArrEArrEMax", 0, 720); num("teamGapArrEDep", 0, 720);
         num("teamGapArrAArrE", 0, 720); num("teamGapArrADep", 0, 720); num("teamGapDepArr", -720, 720); num("teamGapDepDep", 0, 720);
         if(BS.teamGapArrEArrEMax < BS.teamGapArrEArrEMin) BS.teamGapArrEArrEMax = BS.teamGapArrEArrEMin;
+        var _rsMain = st.remoteStandMain !== false, _rsT1M = st.remoteStandT1M !== false;
+        if(_rsMain !== BS.remoteStandMain || _rsT1M !== BS.remoteStandT1M){
+          BS.remoteStandMain = _rsMain; BS.remoteStandT1M = _rsT1M; changed = true;
+          try{ localStorage.setItem("hkia-rs-display", JSON.stringify({ main: _rsMain, t1m: _rsT1M })); }catch(e){}
+          if(typeof DB !== "undefined" && DB) fetchDataJson().then(function(d){ DB = d; if(typeof render === "function" && !detailKey) render(); }).catch(function(){});
+        }
         
         /* 公告橫額（2026-12-20 用戶要求跟雷暴警告 banner 顯示）：同警告一樣紅底、✕ 收起；
            收起記低公告內容，公告改字先再出（跟警告 sig 邏輯）。 */
