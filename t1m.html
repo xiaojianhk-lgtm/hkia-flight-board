@@ -2,6 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
+<script>/* 分平台字體：iPhone/iPad/電腦用系統字體，Android 先用 Inter */
+(function(){try{var ua=navigator.userAgent||"";var isIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);if(!isIOS&&/Android/i.test(ua))document.documentElement.classList.add("android-font");}catch(e){}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -118,9 +121,10 @@ try{
   body{touch-action:pan-y;}
   body{
     background:var(--bg); color:var(--text);
-    font-family:"Inter",-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; font-feature-settings:"tnum";
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Microsoft JhengHei",sans-serif;
     font-size:14px; line-height:1.45;
   }
+  html.android-font body{font-family:"Inter","Noto Sans TC","PingFang HK","PingFang TC","Microsoft JhengHei",sans-serif; font-feature-settings:"tnum";}
   /* ---------- header（碌走唔固定，同舊版一模一樣） ---------- */
   header{
     background:var(--header-bg);
