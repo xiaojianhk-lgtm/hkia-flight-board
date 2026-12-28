@@ -694,6 +694,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
         if(!r.ok) return null; return r.json();
       }).then(function(st){
         if(!st) return;
+        try{ localStorage.setItem("hkia-block-desktop", st.blockDesktop === false ? "0" : "1"); }catch(e){}
         var changed = false;
         var _gapBefore = (typeof teamGapThresholdSig === "function") ? teamGapThresholdSig() : "";
         function num(k, lo, hi){ if(typeof st[k] === "number" && st[k] >= lo && st[k] <= hi && st[k] !== BS[k]){ BS[k] = st[k]; changed = true; } }

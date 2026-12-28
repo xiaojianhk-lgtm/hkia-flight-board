@@ -2,6 +2,22 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
+<script>/* 擋電腦訪問（2026-12-28 用戶定：唔出提示，直接假 404；管理頁開關 blockDesktop，預設開） */
+(function(){try{
+  var ua=navigator.userAgent||"";
+  var mobile=/iPhone|iPad|iPod|Android/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  var desktop=!mobile&&/Windows|Macintosh|Linux|X11|CrOS/i.test(ua);
+  if(!desktop)return;
+  var cache="";try{cache=localStorage.getItem("hkia-block-desktop")||"";}catch(e){}
+  if(cache==="0")return;
+  document.open();
+  document.write("<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>");
+  document.close();
+  fetch("https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(st){
+    if(st&&st.blockDesktop===false){try{localStorage.setItem("hkia-block-desktop","0");}catch(e){}location.reload();}
+  }).catch(function(){});
+}catch(e){}})();
+</script>
 <script>/* 分平台字體：iPhone/iPad/電腦用系統字體，Android 先用 Inter */
 (function(){try{var ua=navigator.userAgent||"";var isIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);if(!isIOS&&/Android/i.test(ua))document.documentElement.classList.add("android-font");}catch(e){}})();
 </script>
