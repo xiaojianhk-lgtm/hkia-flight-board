@@ -10,12 +10,21 @@
   if(!desktop)return;
   var cache="";try{cache=localStorage.getItem("hkia-block-desktop")||"";}catch(e){}
   if(cache==="0")return;
+  /* 同步查開關先決定：關咗就正常載入；開住／查唔到就成版假 404 兼停載入，
+     唔俾後面內容繼續出（document.write 之後 parser 會繼續，必須 window.stop） */
+  var off=false;
+  try{
+    var x=new XMLHttpRequest();
+    x.open("GET","https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json",false);
+    x.send();
+    if(x.status===200){var st=JSON.parse(x.responseText);if(st&&st.blockDesktop===false)off=true;}
+  }catch(e){}
+  try{localStorage.setItem("hkia-block-desktop",off?"0":"1");}catch(e){}
+  if(off)return;
   document.open();
   document.write("<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>");
   document.close();
-  fetch("https://hkia-cargo-bays.xiaojian-hk.workers.dev/settings.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(st){
-    if(st&&st.blockDesktop===false){try{localStorage.setItem("hkia-block-desktop","0");}catch(e){}location.reload();}
-  }).catch(function(){});
+  window.stop();
 }catch(e){}})();
 </script>
 <script>/* 分平台字體：iPhone/iPad/電腦用系統字體，Android 先用 Inter */
