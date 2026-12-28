@@ -8,8 +8,7 @@
   var mobile=/iPhone|iPad|iPod|Android/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
   var desktop=!mobile&&/Windows|Macintosh|Linux|X11|CrOS/i.test(ua);
   if(!desktop)return;
-  var cache="";try{cache=localStorage.getItem("hkia-block-desktop")||"";}catch(e){}
-  if(cache==="0")return;
+  /* 唔用舊記錄直接放行：開關關→開之後曾入過嘅電腦會漏一節（2026-12-28 複查修） */
   /* 同步查開關先決定：關咗就正常載入；開住／查唔到就成版假 404 兼停載入，
      唔俾後面內容繼續出（document.write 之後 parser 會繼續，必須 window.stop） */
   var off=false;
@@ -19,7 +18,6 @@
     x.send();
     if(x.status===200){var st=JSON.parse(x.responseText);if(st&&st.blockDesktop===false)off=true;}
   }catch(e){}
-  try{localStorage.setItem("hkia-block-desktop",off?"0":"1");}catch(e){}
   if(off)return;
   document.open();
   document.write("<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>");
