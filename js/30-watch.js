@@ -660,7 +660,10 @@
           }
           var eta=mins(f.eta), est=mins(f.est);
           if(cfg.delay!==false && eta!==null && est!==null && recent(f.est_changed_at)){
-            var delay=est-eta; if(delay<-720)delay+=1440; if(delay>720)delay-=1440;
+            var delay=est-eta;
+            /* 跨午夜／長延誤用日期計，同 changeRed 到港紅一致（2026-12-28）；est_date 空＝同原定日 */
+            var _estD=f.est_date||dk;
+            if(_estD!==dk){ var _dd=Math.round((new Date(_estD+"T00:00:00")-new Date(dk+"T00:00:00"))/86400000); if(!isNaN(_dd)) delay+=_dd*1440; }
             if(delay>=(typ==="arrival"?BS.anomalyArrMin:BS.anomalyDepMin)){
               var k2 = dk+fid+typ+"delay";
               if(!_t1mSeen[k2] || delay>=_t1mSeen[k2]+15){ _t1mSeen[k2]=delay; queueAlert("✈️ 航班變動", "<div>"+esc(pre)+"<b>"+esc(fid)+"</b> 延誤 "+delay+" 分鐘，預計 <b>"+esc(f.est)+"</b></div>", null, hmEventTs(f.est_changed_at, dk) || dataGenTs()); }

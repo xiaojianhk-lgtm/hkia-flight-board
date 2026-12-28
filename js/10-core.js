@@ -565,7 +565,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
     try{ teamGapSaveSeen(teamGapConflicts().map(function(c){ return c.sig; })); }catch(e){}
   }
   /* 已讀確認（T1M 專用，2026-12-08，跟後備站；主頁唔用呢幾個函數，主頁紅色邏輯照舊 inline）。
-     T1M 冇到港時間紅（主 repo 冇 ARR_TIME_RED_MIN），所以 changeRed.time 淨係離港先計。 */
+     到港時間紅 2026-12-28 加（淨 T1M）：延誤 >= BS.anomalyArrMin（預設 120）先紅。 */
   function ackKey(typ, f){
     /* Batch2 E：ack 後備 key 帶 sdate（原定日期），唔再跨日壓紅；冇 _sdate 跌返頁面日期 */
     try{
@@ -592,6 +592,26 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
       && f.stand !== (w && w.ackStand)
       && !(typ === "arrival" && isAtGateArr(f));
     var time = false;
+    if(typ === "arrival" && typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH
+        && !f.cancelled && !(f.ata && f.ata !== "—") && f.est && f.est !== "—" && f.eta && f.eta !== "—"){
+      /* 到港延誤紅（淨 T1M，2026-12-28）：延誤 >= anomalyArrMin（管理設定，預設 120）；
+         跨午夜用 est_date 同原定日期（_sdate）計，冇日期先 ±720 兜圈；
+         已知後再變少於 ackReredMin（15）唔重新紅，同離港一致。 */
+      var emA = toMin(f.est), smA = toMin(f.eta);
+      if(emA !== 99999 && smA !== 99999){
+        var delayA = emA - smA;
+        var etaDA = f._sdate, estDA = f.est_date || etaDA;
+        if(etaDA && estDA && etaDA !== estDA){
+          var dayDiffA = Math.round((new Date(estDA+"T00:00:00") - new Date(etaDA+"T00:00:00")) / 86400000);
+          if(!isNaN(dayDiffA)) delayA += dayDiffA * 1440;
+        }else if(!etaDA){
+          if(delayA > 720) delayA -= 1440; else if(delayA < -720) delayA += 1440;
+        }
+        var ackDiffA = (w && w.ackEst) ? Math.abs(emA - toMin(w.ackEst)) : 999;
+        if(ackDiffA > 720) ackDiffA = 1440 - ackDiffA;
+        time = delayA >= BS.anomalyArrMin && ackDiffA >= BS.ackReredMin;
+      }
+    }
     if(typ === "departure" && !(f.ata && f.ata !== "—")){
       if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH){
         /* T1M 跟後備站（2026-12-19）：已讀後時間再變少於 15 分鐘不重新紅 */
@@ -815,7 +835,12 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
       var mk = landed ? "L" : "A";
       return esc(f.ata)+"<span class='tmark'>"+mk+"</span>";
     }
-    if(estShown) return esc(f.est)+"<span class='tmark'>E</span>";
+    if(estShown){
+      /* T1M 到港延誤 >=120 時間紅（2026-12-28）；主頁 T1M_LOCAL_WATCH false，零變動 */
+      if(typeof T1M_LOCAL_WATCH !== "undefined" && T1M_LOCAL_WATCH && changeRed("arrival", f).time)
+        return "<span class='tchg'>"+esc(f.est)+"</span><span class='tmark tchg'>E</span>";
+      return esc(f.est)+"<span class='tmark'>E</span>";
+    }
     return "<span class='tsta'>"+esc(f.eta || "—")+"<span class='tmark'>S</span></span>";
   }
   /* 離港時間顯示：已起飛正常顯示＋A、有變（預計同原定唔同）就紅色，否則原色。
@@ -1082,7 +1107,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
     for(i=0;i<g.dep.length;i++) if(isStarFlight('departure', g.dep[i])) n++;
     return n;
   }
-  /* 變動掣（T1M，2026-12-08，跟後備站；主頁唔用）：有變動又未完嘅航班先計。T1M 冇到港時間紅，所以到港淨係 bay 紅先計。 */
+  /* 變動掣（T1M，2026-12-08，跟後備站；主頁唔用）：有變動又未完嘅航班先計。到港延誤紅（>=120，2026-12-28）經 changeRed.time 計入。 */
   function isChangedFlight(typ, f){
     if(!f) return false;
     if(f.cancelled) return false;
@@ -1293,7 +1318,9 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
           h += "<div><span>時間變動：</span>"+th.map(function(x){ return esc(x); }).join(" → ")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)) ? _ackBtn : "")+"</div>"; if(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand))) _ackUsed = !!_ackBtn;
         }else{
           // 到港（主頁＋T1M）：淨係延誤分鐘數（2026-12-01 20:50 用戶話時間鏈太長、冇必要；2026-12-01 21:21 bay 鏈都刪埋，A 咗之後紀錄留唔住）。
-          h += "<div><span>時間：</span>"+esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘")+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)) ? _ackBtn : "")+"</div>"; if(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand))) _ackUsed = !!_ackBtn;
+          var _ddTxt = esc(dd > 0 ? "延誤 "+dd+" 分鐘" : "提早 "+(-dd)+" 分鐘");
+          if(T1M_AIRLINES && cr.time) _ddTxt = "<span class='tchg'>"+_ddTxt+"</span>";
+          h += "<div><span>時間：</span>"+_ddTxt+(T1M_AIRLINES && _showEstAt ? " <span style='color:var(--muted);'>("+esc(f.est_changed_at)+")</span>" : "")+(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand)) ? _ackBtn : "")+"</div>"; if(!(f.stand_old && f.stand_old !== f.stand && isRealBay(f.stand))) _ackUsed = !!_ackBtn;
         }
       }
     }
