@@ -414,6 +414,9 @@ try{
     padding-top:env(safe-area-inset-top);
   }
   [data-theme="light"] .stickybar{ background:rgba(255,255,255,.85); box-shadow:0 6px 16px rgba(0,0,0,.10); }
+  /* Android／iPhone 深色滑動時 backdrop blur 遮唔實半透明底，固定欄行與行之間會透出航班內容；
+     改實色底兼停用 blur（跟 --bg；iPhone 淺色維持半透明毛玻璃。同後備站 2026-12-31 修法） */
+  html.android-font .stickybar, [data-theme="dark"] .stickybar{ background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none; }
   [data-theme="light"] .dates button.on{ background:rgba(0,107,110,.10); }
   [data-theme="light"] .tglchip:has(input:checked){ background:rgba(0,107,110,.10); }
   [data-theme="light"] .modeseg button.on{ background:rgba(0,107,110,.10); }

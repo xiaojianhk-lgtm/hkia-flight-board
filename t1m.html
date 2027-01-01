@@ -183,6 +183,9 @@ try{
     padding-top:env(safe-area-inset-top);
   }
   [data-theme="light"] .stickybar{ background:rgba(255,255,255,.85); box-shadow:0 6px 16px rgba(0,0,0,.10); }
+  /* Android／iPhone 深色滑動時 backdrop blur 遮唔實半透明底，固定欄行與行之間會透出航班內容；
+     改實色底兼停用 blur（跟 --bg；iPhone 淺色維持半透明毛玻璃。同後備站 2026-12-31 修法） */
+  html.android-font .stickybar, [data-theme="dark"] .stickybar{ background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none; }
   .stickyinner{max-width:1100px; margin:0 auto; padding:0 8px;}
   /* 固定區四行視覺行距統一 8px（2026-12-14 用戶圈圖要求）：第一行底
      padding 8，LED 同左組貼底（align-self:flex-end）令 LED 底同掣底齊，
