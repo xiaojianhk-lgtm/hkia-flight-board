@@ -326,7 +326,10 @@
            標題隱藏時切昨天／明天由第一班開始但標題不彈出，切回今天不突然隱藏；
            標題顯示時維持顯示（今天停頂部，唔跳時間線）。 */
         if(i === 1){ if(_hdrVisible) window.scrollTo(0, 0); else if(typeof scrollToEightAbove === "function") scrollToEightAbove(); }
-        else window.scrollTo(0, _hdrVisible ? 0 : (_hdr ? _hdr.offsetHeight : 60));
+        /* +4：捲到啱啱等於 header 高度嗰陣，iOS 會露返 header 底邊線喺時鐘行上面，
+           固定欄低今天 2px，切換日期上下跳（2027-01-02 後備站實機圈出，主頁＋T1M 同修）。
+           多捲 4px 固定欄完全貼頂，同今天深捲位置一致；列表只差幾 px，睇唔出。 */
+        else window.scrollTo(0, _hdrVisible ? 0 : (_hdr ? _hdr.offsetHeight + 4 : 64));
       });
       wrap.appendChild(b);
     });

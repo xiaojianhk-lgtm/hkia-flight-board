@@ -117,7 +117,7 @@
          之後自己拉返去頂部嗰陣，header 照樣會出現。 */
       if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
       render();
-      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
+      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight + 4 : 64)); /* +4 理由見 20-render 日期切換 */
     }else{
       /* 閂星掣：放返高度，保留標題行顯示狀態（2026-12-20 跟後備站）；
          T1M 有搜尋字就保留鎖高（2026-12-24 搜尋捲走修復） */
@@ -156,7 +156,7 @@
     if(chgOnly){
       if(mainEl) mainEl.style.minHeight = window.innerHeight + "px";
       render();
-      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight : 60));
+      window.scrollTo(0, _hdrVisible ? 0 : (hdr ? hdr.offsetHeight + 4 : 64)); /* +4 理由見 20-render 日期切換 */
     }else{
       if(mainEl && !(T1M_LOCAL_WATCH && query)) mainEl.style.minHeight = "";
       render();
@@ -1142,7 +1142,7 @@
   function hdrState(){ var h=document.querySelector("header"); return {vis: window.scrollY < (h?h.offsetHeight:60), h: h?h.offsetHeight:60}; }
   function scrollPreserveHdr(st){
     if(st.vis){ window.scrollTo(0,0); return; }
-    if(typeof dateIdx!=="undefined" && dateIdx!==1){ window.scrollTo(0, st.h); return; }
+    if(typeof dateIdx!=="undefined" && dateIdx!==1){ window.scrollTo(0, st.h + 4); return; } /* +4 理由見 20-render 日期切換 */
     scrollToEightAbove();
   }
   /* 捲到「時間線上 8 班」嘅位置 */

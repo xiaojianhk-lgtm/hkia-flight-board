@@ -116,7 +116,7 @@
       var _hdrVisible2 = window.scrollY < (_hdrEl2 ? _hdrEl2.offsetHeight : 60);
       searchMainMinH(true);
       render();
-      window.scrollTo(0, _hdrVisible2 ? 0 : (_hdrEl2 ? _hdrEl2.offsetHeight : 60));
+      window.scrollTo(0, _hdrVisible2 ? 0 : (_hdrEl2 ? _hdrEl2.offsetHeight + 4 : 64)); /* +4 理由見 20-render 日期切換 */
     }else{
       searchMainMinH(false);
       render();
