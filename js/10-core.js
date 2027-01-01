@@ -855,21 +855,47 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
     if(changed) return "<span class='tchg'>"+esc(t)+"</span><span class='tmark tchg'>E</span>";
     return esc(t)+"<span class='tmark'>E</span>";
   }
+  /* 2027-01-01 用戶報（後備站同日已修）：切回前景嗰刻畫面仲係幾小時前舊數據，
+     過舊警告出咗，新數據一拉到即刻收返，一閃而過睇唔清出咩事。改做：警告轉新鮮
+     嗰陣唔即刻消失，轉成「剛才顯示的是舊數據，現已更新至 HH:MM」留夠時間睇
+     （由警告出現起最少 12 秒、恢復訊息最少 8 秒），點按可即時收起；
+     真係停更（>60 分鐘）照舊長駐。 */
+  var _staleShownAt = 0, _staleAgeH = 0, _staleRecovered = false, _staleHideTimer = null;
+  function _hideStaleWarn(el){
+    if(_staleHideTimer){ clearTimeout(_staleHideTimer); _staleHideTimer = null; }
+    _staleShownAt = 0; _staleRecovered = false;
+    el.onclick = null; el.style.cursor = "";
+    if(!el.hidden){ el.hidden = true; setBarH(); }
+  }
   function checkStale(genAt){
     var el = $("staleWarn"); if(!el) return;
     var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(genAt || "");
     var hts = $("headTs");
-    if(!m){ el.hidden = true; if(hts) hts.classList.remove("stale"); return; }
+    if(!m){ if(!_staleRecovered) _hideStaleWarn(el); if(hts) hts.classList.remove("stale"); return; }
     var gen = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4]-8, +m[5])); /* generated_at 係 HKT */
     var ageMin = (Date.now() - gen.getTime()) / 60000;
     /* 2026-12-07：數據更新時間過舊（≥12 分鐘）紅色閃爍（淨 T1M，主頁唔郁） */
     if(hts){ if(T1M_AIRLINES && ageMin >= 12){ hts.classList.add("stale"); } else { hts.classList.remove("stale"); } }
     if(ageMin > 60){
+      if(_staleHideTimer){ clearTimeout(_staleHideTimer); _staleHideTimer = null; }
+      _staleRecovered = false;
+      el.onclick = null; el.style.cursor = "";
       var h = Math.floor(ageMin / 60);
-      var sa = $("staleAge"); if(sa) sa.textContent = "約 " + h + " 小時";
-      el.hidden = false;
-    } else {
-      el.hidden = true;
+      _staleAgeH = h;
+      el.innerHTML = "⚠️ 數據已超過 <b>約 " + h + " 小時</b> 未更新，自動更新可能已停止";
+      if(el.hidden){ el.hidden = false; _staleShownAt = Date.now(); setBarH(); }
+      else if(!_staleShownAt) _staleShownAt = Date.now();
+    } else if(!el.hidden && !_staleRecovered){
+      /* 由過舊轉返新鮮：唔即刻收，講明剛才係舊數據、而家更新到幾點，留夠時間睇 */
+      _staleRecovered = true;
+      var shownFor = _staleShownAt ? (Date.now() - _staleShownAt) : 0;
+      var holdMs = Math.max(8000, 12000 - shownFor);
+      el.innerHTML = "⚠️ 剛才顯示的是約 " + (_staleAgeH || 1) + " 小時前的舊數據，現已更新至 <b>" + m[4] + ":" + m[5] + "</b>（點按收起）";
+      el.style.cursor = "pointer";
+      el.onclick = function(){ _hideStaleWarn(el); };
+      setBarH();
+      if(_staleHideTimer) clearTimeout(_staleHideTimer);
+      _staleHideTimer = setTimeout(function(){ _hideStaleWarn(el); }, holdMs);
     }
   }
   /* 更新時間短顯示：generated_at 係 "2026-11-19 04:57 HKT"，淨攞 HH:MM */
