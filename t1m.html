@@ -456,7 +456,7 @@ try{
     line-height:1.4; 
     vertical-align:1px; font-weight:400;
   }
-  .cbadge.cancel{background:rgba(211,47,47,.14); color:var(--red); border-color:var(--red); font-weight:700;}
+  .cbadge.cancel{display:inline-flex; align-items:center; justify-content:center; height:15px; padding:0 3px; margin-left:1px; border-radius:4px; background:rgba(211,47,47,.14); color:var(--red); border-color:var(--red); font-size:9px; font-weight:700; letter-spacing:.5px; line-height:1; vertical-align:-0.5px;} /* 2027-01-02 列表A：15px高同備註章齊高，中心對齊編號／星 */
   .fidtxt.hl{background:rgba(255,235,59,.55); border-radius:3px; padding:0 2px; margin:0 -2px;}
   /* 而家分隔線：時間對準 ETA 欄中心（20+19+10=49%） */
   tr.nowline td{padding:6px 3px; border-bottom:1px solid var(--row-line); border-right:1px solid var(--row-line);}
@@ -498,6 +498,10 @@ try{
   .noteinput{background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:4px 6px; font-size:16px; width:55%; text-align:left;}
   .nbtn{background:var(--input-bg); border:1px solid var(--line); color:var(--text); border-radius:4px; padding:3px 8px; font-size:12px; font-family:inherit; cursor:pointer; margin-left:4px;}
   .notewrap{display:flex; align-items:center; flex-wrap:nowrap; gap:4px;}
+  .cancelrow{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px;}
+  .cancelstatus{display:inline-flex; align-items:center; gap:7px; color:var(--red); font-weight:700;}
+  .canceldot{width:8px; height:8px; border-radius:50%; background:var(--red); flex:0 0 auto;}
+  .nbtn.cancelhide{margin-left:0; padding:3px 9px; font-size:12px; border-radius:999px; border-color:var(--red); color:var(--red); white-space:nowrap;}
   .expandbar{padding:10px; text-align:center;}
   .expandbar button{
     background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:20px;

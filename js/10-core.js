@@ -1277,7 +1277,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
 
   function detailInner(typ, f){
     var h = "";
-    if(f.cancelled) h += "<div><button class='nbtn' data-act='hide-flight' style='padding:6px 12px;font-size:13px;border-color:var(--red);color:var(--red);'>已取消</button></div>";
+    if(f.cancelled) h += "<div class='cancelrow'><span class='cancelstatus'><span class='canceldot'></span>已取消</span><button class='nbtn cancelhide' data-act='hide-flight'>隱藏此航班</button></div>"; /* 2027-01-02 詳情A：狀態同操作分開 */
     var wk = watchKey(typ, f), w = WATCH[wk];
     var note = w ? (w.note || "") : "";
     var fwFid = opId(f).toUpperCase();
