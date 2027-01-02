@@ -1520,28 +1520,47 @@
   loadWatch(); loadFlightWatch();
 
   /* Web Push 撳入嚟：?highlight=CX479，跳去嗰班機＋高亮（同撳 pill 一樣） */
+  function handlePushHighlight(hl){
+    hl = String(hl || "").toUpperCase();
+    if(!hl) return;
+    var tries = 0;
+    var timer = setInterval(function(){
+      tries++;
+      if(window.lastItems && window.lastItems.length > 0){
+        clearInterval(timer);
+        if(/^([A-Z][A-Z0-9]|[0-9][A-Z])\d{2,}/.test(hl)){ /* Batch5：認 7C／3V／9G／C6 等數字開頭 code，唔淨係兩字母；純 bay W63 唔當航班 */
+          gotoFlight(hl);
+        }else{
+          try{
+            var sb = document.getElementById("q");
+            if(sb){ sb.value = hl; sb.dispatchEvent(new Event("input")); }
+          }catch(e){}
+        }
+        try{ history.replaceState(null, "", location.pathname); }catch(e){}
+      }else if(tries > 50){
+        clearInterval(timer);
+      }
+    }, 200);
+  }
   (function(){
     try{
       var m = location.search.match(/[?&]highlight=([^&]+)/);
-      if(!m) return;
-      var hl = decodeURIComponent(m[1]).toUpperCase();
-      var tries = 0;
-      var timer = setInterval(function(){
-        tries++;
-        if(window.lastItems && window.lastItems.length > 0){
-          clearInterval(timer);
-          if(/^([A-Z][A-Z0-9]|[0-9][A-Z])\d{2,}/.test(hl)){ /* Batch5：認 7C／3V／9G／C6 等數字開頭 code，唔淨係兩字母；純 bay W63 唔當航班 */
-            gotoFlight(hl);
-          }else{
-            try{
-              var sb = document.getElementById("q");
-              if(sb){ sb.value = hl; sb.dispatchEvent(new Event("input")); }
-            }catch(e){}
-          }
-          try{ history.replaceState(null, "", location.pathname); }catch(e){}
-        }else if(tries > 50){
-          clearInterval(timer);
-        }
-      }, 200);
+      if(m) handlePushHighlight(decodeURIComponent(m[1]));
+    }catch(e){}
+    try{
+      if(navigator.serviceWorker){
+        navigator.serviceWorker.addEventListener("message", function(e){
+          var d = e && e.data;
+          if(!d || d.type !== "hkia-push-open") return;
+          /* 收鍵盤／失焦，清走 iOS visual viewport 殘留平移，頂欄先返嚟 */
+          try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(err){}
+          /* 等 iOS resume 動畫定落嚟先跳，唔同平移打架 */
+          setTimeout(function(){
+            if(typeof checkFlightUpdate === "function") checkFlightUpdate();
+            flushAlerts();
+            handlePushHighlight(d.highlight);
+          }, 350);
+        });
+      }
     }catch(e){}
   })();

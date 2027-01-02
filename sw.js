@@ -1,5 +1,5 @@
 /* HKIA Flight Board PWA service worker */
-var CACHE = "hkia-v388";
+var CACHE = "hkia-v389";
 var ASSETS = [
   "./hkiaflight.html",
   "./t1m.html",
@@ -103,16 +103,23 @@ self.addEventListener("push", function(e){
 self.addEventListener("notificationclick", function(e){
   e.notification.close();
   var url = (e.notification.data && e.notification.data.url) || "./hkiaflight.html";
+  var target = new URL(url, self.location.href).href;
+  var highlight = "";
+  try{ highlight = new URL(target).searchParams.get("highlight") || ""; }catch(err){}
+  var page = url.indexOf("t1m.html") !== -1 ? "t1m.html" : "hkiaflight.html";
   e.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(list){
       for (var i = 0; i < list.length; i++) {
         var c = list[i];
-        // 已開咗主頁就唔開新窗，但要先跳去通知條 link（帶 ?highlight=）再 focus，
-        // 否則舊頁面冇 highlight 參數，撳推送唔會跳去嗰班機（2026-10-21 修）。
-        // navigate 唔得（例如未受控嘅舊窗）就跌返去淨 focus。
-        if (c.url.indexOf(url.indexOf("t1m.html") !== -1 ? "t1m.html" : "hkiaflight.html") !== -1) {
-          if ("navigate" in c) return c.navigate(url).then(function(){ return c.focus(); }).catch(function(){ return c.focus(); });
-          if ("focus" in c) return c.focus();
+        /* 已開嘅頁面：淨聚焦＋postMessage，唔 navigate 重載。
+           2027-01-02 後備站實機：iOS PWA 推送點開強制 navigate，visual viewport
+           俾推走，頂欄消失、提醒框裁頂。頁面收到訊息自己更新數據＋跳航班。 */
+        if (c.url.indexOf(page) !== -1) {
+          return c.focus().then(function(){
+            try{ c.postMessage({ type: "hkia-push-open", highlight: highlight }); }catch(err){}
+          }).catch(function(){
+            try{ c.postMessage({ type: "hkia-push-open", highlight: highlight }); }catch(err){}
+          });
         }
       }
       return clients.openWindow(url);

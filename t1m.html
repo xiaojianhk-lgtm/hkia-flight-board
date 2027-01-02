@@ -259,13 +259,15 @@ try{
   /* 「已關注 xxx」pill 已刪（JS 死碼 2026-12-12 Batch5 清走；關注本身照運作，改用關注中卡片） */
   /* 泊位到位提醒 */
   #watchalert{
-    position:fixed; left:50%; top:16%; transform:translateX(-50%);
+    position:fixed; left:50%; top:max(16%, calc(env(safe-area-inset-top) + 8px)); transform:translateX(-50%);
     z-index:200; width:min(92vw, 420px);
   }
   #watchalert[hidden]{display:none;}
   .wa-box{
     background:var(--card); border:2px solid var(--accent);
     border-radius:14px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,.45);
+    /* 提醒多／畫面矮嗰陣框內捲，唔好頂出畫面裁走標題（2027-01-02 推送點開裁頂） */
+    max-height:calc(100dvh - 16% - 16px); overflow-y:auto; -webkit-overflow-scrolling:touch;
   }
   .wa-title{font-size:16px; font-weight:700; color:var(--accent); margin-bottom:8px;}
   .wa-list{font-size:14px; line-height:1.9; margin-bottom:12px;}
@@ -322,7 +324,7 @@ try{
   .chgbtn.on{border-color:var(--line); background:var(--bg2);}
   .chgbtn.on .chgsym{color:#c00; background:var(--card); box-shadow:var(--sel-shadow);}
   .bellbtn.on .chgsym{color:var(--accent2); background:var(--card); box-shadow:var(--sel-shadow);}
-  #notifhist{position:fixed; left:50%; top:12%; transform:translateX(-50%); z-index:210; width:min(92vw,420px);}
+  #notifhist{position:fixed; left:50%; top:max(12%, calc(env(safe-area-inset-top) + 8px)); transform:translateX(-50%); z-index:210; width:min(92vw,420px);}
   #notifhist[hidden]{display:none;}
   .nh-list{max-height:55vh; overflow-y:auto; margin-bottom:12px;}
   /* 左滑刪除單條（2026-12-24 跟後備站）：紅色刪除掣藏右邊，左滑露出再點按；

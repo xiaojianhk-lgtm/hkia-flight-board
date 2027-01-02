@@ -494,13 +494,15 @@ try{
   .wchip .wx{width:18px; height:18px; border:none; background:transparent; color:#c00; font-size:12px; font-weight:700; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;}
   /* 泊位到位提醒 */
   #watchalert{
-    position:fixed; left:50%; top:16%; transform:translateX(-50%);
+    position:fixed; left:50%; top:max(16%, calc(env(safe-area-inset-top) + 8px)); transform:translateX(-50%);
     z-index:200; width:min(92vw, 420px);
   }
   #watchalert[hidden]{display:none;}
   .wa-box{
     background:var(--card); border:2px solid var(--accent);
     border-radius:14px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,.45);
+    /* 提醒多／畫面矮嗰陣框內捲，唔好頂出畫面裁走標題（2027-01-02 推送點開裁頂） */
+    max-height:calc(100dvh - 16% - 16px); overflow-y:auto; -webkit-overflow-scrolling:touch;
   }
   .wa-title{font-size:16px; font-weight:700; color:var(--accent); margin-bottom:8px;}
   .wa-list{font-size:14px; line-height:1.9; margin-bottom:12px;}
