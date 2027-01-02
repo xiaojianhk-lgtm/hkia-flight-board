@@ -110,6 +110,8 @@
     if(_hiddenN){
       html += "<tr class='xrow'><td colspan='6'><button data-unhideall='1' style='background:none;border:none;color:var(--muted);font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:10px;cursor:pointer;'>還原已隱藏取消航班（" + _hiddenN + "）</button></td></tr>";
     }
+    /* 重畫會移除詳情輸入框：先失焦，免 iOS 鍵盤工具欄（^ v ✓）變孤兒留喺底部撳唔走（2027-01-02） */
+    try{ var _fae = document.activeElement; if(_fae && (_fae.id === "noteInput" || _fae.id === "teamInput" || _fae.id === "teamListInput")) _fae.blur(); }catch(e){}
     $("rows").innerHTML = html;
     var _ub = document.querySelector("#rows [data-unhideall]");
     if(_ub) _ub.addEventListener("click", function(){

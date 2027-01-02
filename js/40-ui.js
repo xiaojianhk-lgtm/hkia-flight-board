@@ -1550,3 +1550,50 @@
       thead.addEventListener("contextmenu", function(e){ e.preventDefault(); });
     }
   })();
+
+/* iOS 鍵盤工具欄（^ v ✓）留底修復（2027-01-02 用戶截圖：鍵盤已收、淨返工具欄，撳 ✓ 無反應）：
+   iOS 撳 ✓／向下滑收鍵盤只收鍵盤，輸入框仲係 focus，工具欄就留低變孤兒。
+   偵測鍵盤由開變收（visualViewport 高度返返接近 innerHeight）就令輸入框失焦，
+   工具欄跟住消失；另外鍵盤已收但輸入框仲 focus 嗰陣，點按輸入框以外任何位置都即刻失焦。
+   打字期間（鍵盤開住）完全唔郁，唔影響搜尋／備註／組數輸入。 */
+(function(){
+  var IDS = { q:1, noteInput:1, teamInput:1, teamListInput:1, gatePw:1 };
+  function focusedInput(){
+    var ae = document.activeElement;
+    return (ae && IDS[ae.id]) ? ae : null;
+  }
+  function kbGap(){
+    var vv = window.visualViewport;
+    return vv ? (window.innerHeight - vv.height) : 0;
+  }
+  var kbWasOpen = false, closeTimer = null;
+  function checkKb(){
+    var gap = kbGap();
+    if(gap > 140){ kbWasOpen = true; if(closeTimer){ clearTimeout(closeTimer); closeTimer = null; } return; }
+    if(kbWasOpen && gap < 90){
+      kbWasOpen = false;
+      if(closeTimer) clearTimeout(closeTimer);
+      closeTimer = setTimeout(function(){
+        closeTimer = null;
+        var ae = focusedInput();
+        if(ae && kbGap() < 90) ae.blur();
+      }, 120);
+    }
+  }
+  if(window.visualViewport){
+    visualViewport.addEventListener("resize", checkKb);
+    visualViewport.addEventListener("scroll", checkKb);
+  }
+  document.addEventListener("focusin", function(e){
+    if(e.target && IDS[e.target.id]){ kbWasOpen = kbGap() > 140; setTimeout(checkKb, 400); setTimeout(checkKb, 800); }
+  });
+  document.addEventListener("touchstart", function(e){
+    var ae = focusedInput();
+    if(!ae) return;
+    if(kbGap() > 90) return; /* 鍵盤開住：唔搶焦點，照舊流程 */
+    var t = e.target;
+    if(t === ae) return;
+    if(t && t.closest && t.closest(".drow")) return; /* 詳情內按鈕／膠囊照舊行 commit 流程 */
+    ae.blur();
+  }, {passive:true, capture:true});
+})();
