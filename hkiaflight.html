@@ -584,7 +584,6 @@ try{
   .stnum{color:var(--dim);}
   .stchg{color:var(--red); font-weight:700;}
   /* 取消 */
-  tr.cancelled td.fid{font-size:.94em;} /* 取消章唔壓 APT（2027-01-02 QR815 實機） */
   tr.cancelled td{opacity:.5;}
   .cbadge{
     display:inline-block; font-size:.615em; background:var(--badge-bg); color:var(--badge-fg);
@@ -592,7 +591,7 @@ try{
     line-height:1.4; 
     vertical-align:1px; font-weight:400;
   }
-  .cbadge.cancel{display:inline-flex; align-items:center; justify-content:center; height:15px; padding:0 2px; margin-left:0; border-radius:4px; background:rgba(211,47,47,.14); color:var(--red); border-color:var(--red); font-size:8.5px; font-weight:700; letter-spacing:0; line-height:1; vertical-align:-0.5px;} /* 2027-01-02 列表A：15px高同備註章齊高，中心對齊編號／星 */
+  .cbadge.cancel{display:inline-flex; align-items:center; justify-content:center; height:13px; padding:0 2px; margin-left:2px; border-radius:3px; background:rgba(211,47,47,.14); color:var(--red); border-color:var(--red); font-size:7.5px; font-weight:700; letter-spacing:0; line-height:1; vertical-align:0.5px;} /* 2027-01-02 用戶指正：章再縮小、編號字體統一、中心同編號／備註章／星對齊、唔壓 APT */
   .fidtxt.hl{background:rgba(255,235,59,.55); border-radius:3px; padding:0 2px; margin:0 -2px;}
   /* 而家分隔線：時間對準 ETA 欄中心（20+19+10=49%） */
   tr.nowline td{padding:6px 3px; border-bottom:1px solid var(--row-line); border-right:1px solid var(--row-line);}
