@@ -978,7 +978,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
 
   function badge(f){
     var h = "";
-    if(f.cancelled) h += '<span class="cbadge cancel">取消</span>';
+    if(f.cancelled) h += '<span class="cbadge cancel" title="已取消">✕</span>';
     return h;
   }
 

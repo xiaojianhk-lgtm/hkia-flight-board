@@ -443,7 +443,7 @@ try{
   .tsta{color:var(--dim);}
   .tsta .tmark{color:var(--dim);}
   .tmark{font-size:1em; font-weight:600; margin-left:0; letter-spacing:.5px; opacity:.85;}
-  .ddate{display:inline; font-size:.769em; color:var(--muted); margin-left:3px; white-space:nowrap;}
+  .ddate{display:inline-block; font-size:.769em; color:var(--muted); margin-left:0; white-space:nowrap; vertical-align:middle; line-height:1;} /* 2027-01-02 用戶要求：日期數字緊貼編號、垂直置中 */
   /* 泊位右邊色 bar */
   .st{font-weight:600;}
   .stnum{color:var(--dim);}
@@ -456,7 +456,7 @@ try{
     line-height:1.4; 
     vertical-align:1px; font-weight:400;
   }
-  .cbadge.cancel{display:inline-flex; align-items:center; justify-content:center; height:13px; padding:0 2px; margin-left:2px; border-radius:3px; background:rgba(211,47,47,.14); color:var(--red); border-color:var(--red); font-size:7.5px; font-weight:700; letter-spacing:0; line-height:1; vertical-align:0.5px;} /* 2027-01-02 用戶指正：章再縮小、編號字體統一、中心同編號／備註章／星對齊、唔壓 APT */
+  .cbadge.cancel{display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; padding:0; margin-left:1px; border:none; border-radius:4px; background:var(--red); color:#fff; font-size:10px; font-weight:700; letter-spacing:0; line-height:1; vertical-align:-0.5px;} /* 2027-01-02 取消標記A：實心紅方章白✕，15×15同備註章同尺寸同中心 */
   .fidtxt.hl{background:rgba(255,235,59,.55); border-radius:3px; padding:0 2px; margin:0 -2px;}
   /* 而家分隔線：時間對準 ETA 欄中心（20+19+10=49%） */
   tr.nowline td{padding:6px 3px; border-bottom:1px solid var(--row-line); border-right:1px solid var(--row-line);}
