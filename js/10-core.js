@@ -978,7 +978,7 @@ function fetchDataJson(){ return _fetchDataJsonRaw().then(_applyRemoteDisplay); 
 
   function badge(f){
     var h = "";
-    if(f.cancelled) h += '<span class="cbadge cancel" title="已取消">✕</span>';
+    if(f.cancelled) h += '<span class="cbadge cancel" aria-label="已取消"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></span>'; /* 2027-01-02 用戶揀A：實心紅方章白✕，同備註章同尺寸；詳情照有「已取消」字 */
     return h;
   }
 
